@@ -1,0 +1,140 @@
+# @shelveslabs/data
+
+Local data for plugins. A plugin declares each dataset it keeps, with a schema version, a scope and
+a durability, and binds a store: memory, a key-value place it already has, or files through its
+backend. The library validates and migrates what it reads, writes several documents in one
+journaled transaction, keeps quotas and answers every failure with a code the plugin words in its
+own catalogs. It also keeps snapshots and reads and writes backup files.
+
+It knows no product: each plugin owns its schemas, its merge rules and what is essential.
+
+## Install
+
+```bash
+pnpm add @shelveslabs/data
+```
+
+No runtime dependencies; ESM and CJS builds, each with its type declarations.
+
+## Example
+
+```ts
+import { type Dataset, memoryStore, openData } from "@shelveslabs/data";
+
+interface Settings {
+  theme: string;
+}
+
+// Version 1 stored `dark` as a flag; version 2 names the theme.
+const settings: Dataset<Settings> = {
+  id: "settings",
+  version: 2,
+  scope: "device",
+  durability: "essential",
+  validate: (value): value is Settings =>
+    typeof (value as Partial<Settings> | null)?.theme === "string",
+  migrations: { 1: (value) => ({ theme: (value as { dark: boolean }).dark ? "dark" : "light" }) },
+  reconcile: { merge: (_, incoming) => incoming, replace: (_, incoming) => incoming },
+};
+
+const { data } = await openData({ store: memoryStore(), product: "notes" });
+data.registerDataset(settings);
+
+await data.writeDocument(settings, { theme: "dark" });
+const read = await data.readDocument(settings);
+if (read.ok) console.log(read.value?.value.theme); // dark
+
+const saved = await data.transaction((t) => {
+  t.write(settings, { theme: "light" });
+});
+if (!saved.ok) console.log(saved.code); // for example "no-space", with `saved.params`
+```
+
+## Stores and clocks
+
+`keyValueStore(port, namespace)` keeps every key under `<namespace>/`. A port with `list` is listed
+through it; one without gets the list of keys kept under `<namespace>/` itself, rewritten when a key
+comes or goes. Each document is a `StoredRecord`: the value with its schema version, revision and
+write time; a port that keeps its own layout wraps and unwraps that shape.
+
+Local days follow the system's zone by default; `zoneClock("Europe/Lisbon")` gives them by a named
+zone, with the platform's zone data.
+
+## Snapshots and backup files
+
+`data.snapshots` keeps restore points in the store: the five newest automatic ones and every one
+the user takes by hand. Import, restore, reset and stored migrations take one first, and stop when
+it cannot be taken unless the user chose to go on without it.
+
+`data.exportBackup` writes the essential datasets as a ZIP archive or as one JSON text, and answers
+only after the file reads back and verifies. `data.inspectBackup` shows what an import would add,
+replace, keep or remove; `data.importBackup` applies it in one commit, after checking the file's
+size, paths, entries, checksums, format, product and scope. `data.backupDocuments` and
+`data.snapshots.documents` read one dataset's documents from a file or a snapshot, migrated as a
+read gives them, for a plugin that joins them by a rule of its own; nothing is written.
+`data.recover`, called once the datasets are registered, sets aside what does not read and offers
+the newest snapshot that does.
+
+## History
+
+`@shelveslabs/data/history` keeps counts, sums, extremes, latest readings and sets per account,
+origin, local day, metric and entity. `recordWriter` gathers values in memory and persists them
+together; `queryRange` answers a half-open range of local days with the days it covers, never
+turning a gap into zero; `consolidate` and `applyRetention` fold days into months and months into
+years; `removeHistory` leaves tombstones so `mergeHistory` and imports do not bring removed periods
+back, and two devices' records merge without counting twice.
+
+## Python backend
+
+A plugin with a Python backend keeps its data in files, and the backend runs every operation over
+them: captures, snapshots, imports, restores, resets, recovery and history. The package ships
+`shelveslabs_data` (Python 3.11 or later, standard library only) under `backend/`; copy it into the
+backend, declare the same datasets there, at the same versions (an operation with a dataset the
+backend lacks, or has at another version, fails with `unknown-dataset`), and expose its `data_*`
+methods to the frontend:
+
+```python
+from shelveslabs_data import DataMethods, Dataset, history_dataset
+
+settings = Dataset(
+    "settings", 1, "device", "essential",
+    validate=lambda value: isinstance(value, dict) and isinstance(value.get("theme"), str),
+)
+methods = DataMethods([data_folder], [settings, history_dataset("usage")])
+```
+
+Each method takes named arguments and answers a dict, `{"ok": True, ...}` or
+`{"ok": False, "code": ..., "params": ...}`, and never raises. Every file goes through a synced
+temporary file and a rename, and commits survive a stop at any step. On the frontend, `openBackend`
+from `@shelveslabs/data/backend` checks the protocol over the plugin's call function; data opened
+over its store sends each operation to the backend, with the same calls as anywhere else:
+
+```ts
+import { openBackend } from "@shelveslabs/data/backend";
+
+// `call(method, args)` runs one backend method and resolves with its answer.
+const backend = await openBackend(call);
+if (backend.ok) {
+  const { data } = await openData({ store: backend.value.store(dataFolder), product: "notes" });
+}
+```
+
+`@shelveslabs/data/testing` gives what tests need: a key-value port and a backend in memory (given
+the datasets, it runs the backend's operations too), a manual clock with a time zone, and a store
+whose writes fail when the test says so.
+
+## Development
+
+```bash
+pnpm install
+pnpm check        # format, types, lint, tests with coverage, backend tests
+pnpm build
+pnpm check:pack   # package lint, type resolution and the packed package
+```
+
+Contributing, releases and security reports follow the organization's
+[defaults](https://github.com/shelveslabs/.github).
+
+## License
+
+MIT

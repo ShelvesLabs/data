@@ -1,0 +1,1984 @@
+[
+  {
+    "name": "the plan of a merge",
+    "before": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_import_plan",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "capture": {
+            "manifest": {
+              "format": "shelveslabs-backup",
+              "formatVersion": 1,
+              "product": "app",
+              "createdAt": "2001-09-09T01:46:40.000Z",
+              "scope": {
+                "account": "u1"
+              },
+              "complete": true,
+              "watermark": 3,
+              "datasets": [
+                {
+                  "id": "settings",
+                  "version": 2,
+                  "path": "documents/settings.json",
+                  "size": 68,
+                  "sha256": "a945a091e15188e88b062b89c9147f90ccdbe62178710d840d870d0424b15635",
+                  "records": 1
+                },
+                {
+                  "id": "notes",
+                  "version": 1,
+                  "path": "documents/notes.json",
+                  "size": 281,
+                  "sha256": "a38fe40c09b677600aba88d6d25c7a884fc49771df39623af98e66e9a6e16805",
+                  "records": 3
+                },
+                {
+                  "id": "usage",
+                  "version": 1,
+                  "path": "history/usage.json",
+                  "size": 256,
+                  "sha256": "072425ca46d9668b0d58f614ccca01c9759292fe958770a3235eef981ffecd02",
+                  "records": 1,
+                  "period": {
+                    "from": "2026-03",
+                    "to": "2026-03"
+                  }
+                },
+                {
+                  "id": "extra",
+                  "version": 1,
+                  "path": "documents/extra.json",
+                  "size": 2,
+                  "sha256": "",
+                  "records": 3
+                }
+              ]
+            },
+            "entries": {
+              "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"dark\":false},\"version\":1}]",
+              "documents/notes.json": "[{\"account\":\"u1\",\"id\":\"a\",\"revision\":4,\"updatedAt\":1000,\"value\":{\"text\":\"alphabet\"},\"version\":1},{\"account\":\"u1\",\"id\":\"c\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"gamma\"},\"version\":1},{\"account\":\"u1\",\"id\":\"d\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"wrong\":true},\"version\":1}]",
+              "history/usage.json": "[{\"account\":\"u1\",\"id\":\"2026-03\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"coverage\":[],\"records\":[{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-02\",\"revision\":2,\"value\":5}],\"tombstones\":[]},\"version\":1}]",
+              "documents/extra.json": "[]"
+            }
+          },
+          "options": {}
+        },
+        "answer": {
+          "ok": true,
+          "preview": {
+            "createdAt": "2001-09-09T01:46:40.000Z",
+            "product": "app",
+            "datasets": {
+              "settings": {
+                "adds": 0,
+                "replaces": 1,
+                "keeps": 0,
+                "removes": 0,
+                "unreadable": 0,
+                "conflicts": 1
+              },
+              "notes": {
+                "adds": 1,
+                "replaces": 1,
+                "keeps": 0,
+                "removes": 0,
+                "unreadable": 1,
+                "conflicts": 1
+              },
+              "usage": {
+                "adds": 0,
+                "replaces": 1,
+                "keeps": 0,
+                "removes": 0,
+                "unreadable": 0,
+                "conflicts": 1
+              }
+            },
+            "unknown": ["extra"]
+          }
+        }
+      }
+    ],
+    "after": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    }
+  },
+  {
+    "name": "a merge after its safety snapshot",
+    "before": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_import",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "capture": {
+            "manifest": {
+              "format": "shelveslabs-backup",
+              "formatVersion": 1,
+              "product": "app",
+              "createdAt": "2001-09-09T01:46:40.000Z",
+              "scope": {
+                "account": "u1"
+              },
+              "complete": true,
+              "watermark": 3,
+              "datasets": [
+                {
+                  "id": "settings",
+                  "version": 2,
+                  "path": "documents/settings.json",
+                  "size": 68,
+                  "sha256": "a945a091e15188e88b062b89c9147f90ccdbe62178710d840d870d0424b15635",
+                  "records": 1
+                },
+                {
+                  "id": "notes",
+                  "version": 1,
+                  "path": "documents/notes.json",
+                  "size": 281,
+                  "sha256": "a38fe40c09b677600aba88d6d25c7a884fc49771df39623af98e66e9a6e16805",
+                  "records": 3
+                },
+                {
+                  "id": "usage",
+                  "version": 1,
+                  "path": "history/usage.json",
+                  "size": 256,
+                  "sha256": "072425ca46d9668b0d58f614ccca01c9759292fe958770a3235eef981ffecd02",
+                  "records": 1,
+                  "period": {
+                    "from": "2026-03",
+                    "to": "2026-03"
+                  }
+                },
+                {
+                  "id": "extra",
+                  "version": 1,
+                  "path": "documents/extra.json",
+                  "size": 2,
+                  "sha256": "",
+                  "records": 3
+                }
+              ]
+            },
+            "entries": {
+              "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"dark\":false},\"version\":1}]",
+              "documents/notes.json": "[{\"account\":\"u1\",\"id\":\"a\",\"revision\":4,\"updatedAt\":1000,\"value\":{\"text\":\"alphabet\"},\"version\":1},{\"account\":\"u1\",\"id\":\"c\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"gamma\"},\"version\":1},{\"account\":\"u1\",\"id\":\"d\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"wrong\":true},\"version\":1}]",
+              "history/usage.json": "[{\"account\":\"u1\",\"id\":\"2026-03\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"coverage\":[],\"records\":[{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-02\",\"revision\":2,\"value\":5}],\"tombstones\":[]},\"version\":1}]",
+              "documents/extra.json": "[]"
+            }
+          },
+          "options": {}
+        },
+        "answer": {
+          "ok": true,
+          "report": {
+            "restored": {
+              "settings": 1,
+              "notes": 2,
+              "usage": 1
+            },
+            "skipped": {
+              "settings": 0,
+              "notes": 0,
+              "usage": 0
+            },
+            "refused": {
+              "settings": 0,
+              "notes": 1,
+              "usage": 0,
+              "extra": 3
+            }
+          }
+        }
+      },
+      {
+        "method": "data_snapshots",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ]
+        },
+        "answer": {
+          "ok": true,
+          "snapshots": [
+            {
+              "id": "0101010101010101",
+              "kind": "pre-import",
+              "createdAt": 1000000000000,
+              "watermark": 3,
+              "size": 1652,
+              "counts": {},
+              "digest": "814457f6891a36be7e84f6680f81b32b70ee0ed235f66ac51722a6bb287805e3"
+            }
+          ]
+        }
+      }
+    ],
+    "after": {
+      "settings": {
+        "version": 2,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "theme": "light"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 5,
+        "updatedAt": 1000000000000,
+        "value": {
+          "text": "alphabet"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "at": 1000,
+              "kind": "count",
+              "metric": "played",
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "revision": 2,
+              "value": 5
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      },
+      "_snapshot:0101010101010101": {
+        "manifest": {
+          "format": "shelveslabs-backup",
+          "formatVersion": 1,
+          "product": "app",
+          "createdAt": "2001-09-09T01:46:40.000Z",
+          "scope": "all",
+          "complete": true,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2,
+              "path": "documents/settings.json",
+              "size": 70,
+              "sha256": "164091641bcd6974c5ca755336f0671261f9c7ae90d40b0da70832889512e946",
+              "records": 1
+            },
+            {
+              "id": "notes",
+              "version": 1,
+              "path": "documents/notes.json",
+              "size": 186,
+              "sha256": "e937b5fd42e12f19c2e6263ab124527e6173b441043b44e62ffbee151a70b97f",
+              "records": 2
+            },
+            {
+              "id": "usage",
+              "version": 1,
+              "path": "history/usage.json",
+              "size": 473,
+              "sha256": "eb919db82c2e50274536df37b6b44432c445e38855c92f8e8eb8e6b45277a779",
+              "records": 1,
+              "period": {
+                "from": "2026-03",
+                "to": "2026-03"
+              }
+            }
+          ]
+        },
+        "entries": {
+          "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"theme\":\"dark\"},\"version\":2}]",
+          "documents/notes.json": "[{\"account\":\"u1\",\"id\":\"a\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"alpha\"},\"version\":1},{\"account\":\"u2\",\"id\":\"b\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"beta\"},\"version\":1}]",
+          "history/usage.json": "[{\"account\":\"u1\",\"id\":\"2026-03\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"coverage\":[{\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"range\":{\"from\":\"2026-03-01\",\"to\":\"2026-03-03\"}}],\"records\":[{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-01\",\"revision\":1,\"value\":2},{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-02\",\"revision\":1,\"value\":3}],\"tombstones\":[]},\"version\":1}]"
+        }
+      },
+      "_snapshot:index": [
+        {
+          "id": "0101010101010101",
+          "kind": "pre-import",
+          "createdAt": 1000000000000,
+          "watermark": 3,
+          "size": 1652,
+          "counts": {},
+          "digest": "814457f6891a36be7e84f6680f81b32b70ee0ed235f66ac51722a6bb287805e3"
+        }
+      ],
+      "notes:u1:c": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000000000000,
+        "value": {
+          "text": "gamma"
+        }
+      }
+    }
+  },
+  {
+    "name": "a replace of one dataset without a restore point",
+    "before": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_import",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "capture": {
+            "manifest": {
+              "format": "shelveslabs-backup",
+              "formatVersion": 1,
+              "product": "app",
+              "createdAt": "2001-09-09T01:46:40.000Z",
+              "scope": {
+                "account": "u1"
+              },
+              "complete": true,
+              "watermark": 3,
+              "datasets": [
+                {
+                  "id": "settings",
+                  "version": 2,
+                  "path": "documents/settings.json",
+                  "size": 68,
+                  "sha256": "a945a091e15188e88b062b89c9147f90ccdbe62178710d840d870d0424b15635",
+                  "records": 1
+                },
+                {
+                  "id": "notes",
+                  "version": 1,
+                  "path": "documents/notes.json",
+                  "size": 281,
+                  "sha256": "a38fe40c09b677600aba88d6d25c7a884fc49771df39623af98e66e9a6e16805",
+                  "records": 3
+                },
+                {
+                  "id": "usage",
+                  "version": 1,
+                  "path": "history/usage.json",
+                  "size": 256,
+                  "sha256": "072425ca46d9668b0d58f614ccca01c9759292fe958770a3235eef981ffecd02",
+                  "records": 1,
+                  "period": {
+                    "from": "2026-03",
+                    "to": "2026-03"
+                  }
+                }
+              ]
+            },
+            "entries": {
+              "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"dark\":false},\"version\":1}]",
+              "documents/notes.json": "[{\"account\":\"u1\",\"id\":\"a\",\"revision\":4,\"updatedAt\":1000,\"value\":{\"text\":\"alphabet\"},\"version\":1},{\"account\":\"u1\",\"id\":\"c\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"gamma\"},\"version\":1},{\"account\":\"u1\",\"id\":\"d\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"wrong\":true},\"version\":1}]",
+              "history/usage.json": "[{\"account\":\"u1\",\"id\":\"2026-03\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"coverage\":[],\"records\":[{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-02\",\"revision\":2,\"value\":5}],\"tombstones\":[]},\"version\":1}]"
+            }
+          },
+          "options": {
+            "mode": "replace",
+            "datasets": ["notes"],
+            "withoutRestorePoint": true
+          }
+        },
+        "answer": {
+          "ok": true,
+          "report": {
+            "restored": {
+              "notes": 2
+            },
+            "skipped": {
+              "notes": 0
+            },
+            "refused": {
+              "notes": 1
+            }
+          }
+        }
+      }
+    ],
+    "after": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 5,
+        "updatedAt": 1000000000000,
+        "value": {
+          "text": "alphabet"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      },
+      "notes:u1:c": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000000000000,
+        "value": {
+          "text": "gamma"
+        }
+      }
+    }
+  },
+  {
+    "name": "an import while a dataset does not read",
+    "before": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      },
+      "notes:u1:x": "broken"
+    },
+    "calls": [
+      {
+        "method": "data_import",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "capture": {
+            "manifest": {
+              "format": "shelveslabs-backup",
+              "formatVersion": 1,
+              "product": "app",
+              "createdAt": "2001-09-09T01:46:40.000Z",
+              "scope": {
+                "account": "u1"
+              },
+              "complete": true,
+              "watermark": 3,
+              "datasets": [
+                {
+                  "id": "settings",
+                  "version": 2,
+                  "path": "documents/settings.json",
+                  "size": 68,
+                  "sha256": "a945a091e15188e88b062b89c9147f90ccdbe62178710d840d870d0424b15635",
+                  "records": 1
+                },
+                {
+                  "id": "notes",
+                  "version": 1,
+                  "path": "documents/notes.json",
+                  "size": 281,
+                  "sha256": "a38fe40c09b677600aba88d6d25c7a884fc49771df39623af98e66e9a6e16805",
+                  "records": 3
+                },
+                {
+                  "id": "usage",
+                  "version": 1,
+                  "path": "history/usage.json",
+                  "size": 256,
+                  "sha256": "072425ca46d9668b0d58f614ccca01c9759292fe958770a3235eef981ffecd02",
+                  "records": 1,
+                  "period": {
+                    "from": "2026-03",
+                    "to": "2026-03"
+                  }
+                }
+              ]
+            },
+            "entries": {
+              "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"dark\":false},\"version\":1}]",
+              "documents/notes.json": "[{\"account\":\"u1\",\"id\":\"a\",\"revision\":4,\"updatedAt\":1000,\"value\":{\"text\":\"alphabet\"},\"version\":1},{\"account\":\"u1\",\"id\":\"c\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"gamma\"},\"version\":1},{\"account\":\"u1\",\"id\":\"d\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"wrong\":true},\"version\":1}]",
+              "history/usage.json": "[{\"account\":\"u1\",\"id\":\"2026-03\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"coverage\":[],\"records\":[{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-02\",\"revision\":2,\"value\":5}],\"tombstones\":[]},\"version\":1}]"
+            }
+          },
+          "options": {}
+        },
+        "answer": {
+          "ok": true,
+          "report": {
+            "restored": {
+              "settings": 1,
+              "notes": 2,
+              "usage": 1
+            },
+            "skipped": {
+              "settings": 0,
+              "notes": 0,
+              "usage": 0
+            },
+            "refused": {
+              "settings": 0,
+              "notes": 1,
+              "usage": 0
+            }
+          }
+        }
+      }
+    ],
+    "after": {
+      "settings": {
+        "version": 2,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "theme": "light"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 5,
+        "updatedAt": 1000000000000,
+        "value": {
+          "text": "alphabet"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "at": 1000,
+              "kind": "count",
+              "metric": "played",
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "revision": 2,
+              "value": 5
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      },
+      "notes:u1:x": "broken",
+      "_snapshot:0101010101010101": {
+        "manifest": {
+          "format": "shelveslabs-backup",
+          "formatVersion": 1,
+          "product": "app",
+          "createdAt": "2001-09-09T01:46:40.000Z",
+          "scope": "all",
+          "complete": ["notes"],
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2,
+              "path": "documents/settings.json",
+              "size": 70,
+              "sha256": "164091641bcd6974c5ca755336f0671261f9c7ae90d40b0da70832889512e946",
+              "records": 1
+            },
+            {
+              "id": "usage",
+              "version": 1,
+              "path": "history/usage.json",
+              "size": 473,
+              "sha256": "eb919db82c2e50274536df37b6b44432c445e38855c92f8e8eb8e6b45277a779",
+              "records": 1,
+              "period": {
+                "from": "2026-03",
+                "to": "2026-03"
+              }
+            }
+          ]
+        },
+        "entries": {
+          "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"theme\":\"dark\"},\"version\":2}]",
+          "history/usage.json": "[{\"account\":\"u1\",\"id\":\"2026-03\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"coverage\":[{\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"range\":{\"from\":\"2026-03-01\",\"to\":\"2026-03-03\"}}],\"records\":[{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-01\",\"revision\":1,\"value\":2},{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-02\",\"revision\":1,\"value\":3}],\"tombstones\":[]},\"version\":1}]"
+        }
+      },
+      "_snapshot:index": [
+        {
+          "id": "0101010101010101",
+          "kind": "pre-import",
+          "createdAt": 1000000000000,
+          "watermark": 3,
+          "size": 1249,
+          "counts": {},
+          "digest": "0bf34cf66dc465ebc56d89fd03a678f0ac2820ee12f796f9c56d569bfa84a0b5"
+        }
+      ],
+      "notes:u1:c": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000000000000,
+        "value": {
+          "text": "gamma"
+        }
+      }
+    }
+  },
+  {
+    "name": "a restore brings the configuration back and leaves history",
+    "before": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_snapshot",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "kind": "manual",
+          "counts": {},
+          "partial": false
+        },
+        "answer": {
+          "ok": true,
+          "snapshot": {
+            "taken": {
+              "id": "0101010101010101",
+              "kind": "manual",
+              "createdAt": 1000000000000,
+              "watermark": 3,
+              "size": 1652,
+              "counts": {},
+              "digest": "814457f6891a36be7e84f6680f81b32b70ee0ed235f66ac51722a6bb287805e3"
+            }
+          }
+        }
+      },
+      {
+        "method": "data_write",
+        "args": {
+          "key": "notes:u1:a",
+          "value": {
+            "version": 1,
+            "revision": 2,
+            "updatedAt": 1000,
+            "value": {
+              "text": "later"
+            }
+          }
+        },
+        "answer": {
+          "ok": true
+        }
+      },
+      {
+        "method": "data_write",
+        "args": {
+          "key": "notes:u1:n",
+          "value": {
+            "version": 1,
+            "revision": 1,
+            "updatedAt": 1000,
+            "value": {
+              "text": "new"
+            }
+          }
+        },
+        "answer": {
+          "ok": true
+        }
+      },
+      {
+        "method": "data_remove",
+        "args": {
+          "key": "usage:u1:2026-03"
+        },
+        "answer": {
+          "ok": true
+        }
+      },
+      {
+        "method": "data_restore",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "id": "0101010101010101",
+          "options": {}
+        },
+        "answer": {
+          "ok": true,
+          "report": {
+            "restored": {
+              "settings": 0,
+              "notes": 2
+            },
+            "skipped": {
+              "settings": 1,
+              "notes": 1
+            },
+            "refused": {
+              "settings": 0,
+              "notes": 0
+            }
+          }
+        }
+      },
+      {
+        "method": "data_restore",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "id": "ffffffffffffffff",
+          "options": {}
+        },
+        "answer": {
+          "ok": false,
+          "code": "unknown-snapshot",
+          "params": {
+            "id": "ffffffffffffffff"
+          }
+        }
+      }
+    ],
+    "after": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 3,
+        "updatedAt": 1000000000000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "_snapshot:0101010101010101": {
+        "manifest": {
+          "format": "shelveslabs-backup",
+          "formatVersion": 1,
+          "product": "app",
+          "createdAt": "2001-09-09T01:46:40.000Z",
+          "scope": "all",
+          "complete": true,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2,
+              "path": "documents/settings.json",
+              "size": 70,
+              "sha256": "164091641bcd6974c5ca755336f0671261f9c7ae90d40b0da70832889512e946",
+              "records": 1
+            },
+            {
+              "id": "notes",
+              "version": 1,
+              "path": "documents/notes.json",
+              "size": 186,
+              "sha256": "e937b5fd42e12f19c2e6263ab124527e6173b441043b44e62ffbee151a70b97f",
+              "records": 2
+            },
+            {
+              "id": "usage",
+              "version": 1,
+              "path": "history/usage.json",
+              "size": 473,
+              "sha256": "eb919db82c2e50274536df37b6b44432c445e38855c92f8e8eb8e6b45277a779",
+              "records": 1,
+              "period": {
+                "from": "2026-03",
+                "to": "2026-03"
+              }
+            }
+          ]
+        },
+        "entries": {
+          "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"theme\":\"dark\"},\"version\":2}]",
+          "documents/notes.json": "[{\"account\":\"u1\",\"id\":\"a\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"alpha\"},\"version\":1},{\"account\":\"u2\",\"id\":\"b\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"beta\"},\"version\":1}]",
+          "history/usage.json": "[{\"account\":\"u1\",\"id\":\"2026-03\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"coverage\":[{\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"range\":{\"from\":\"2026-03-01\",\"to\":\"2026-03-03\"}}],\"records\":[{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-01\",\"revision\":1,\"value\":2},{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-02\",\"revision\":1,\"value\":3}],\"tombstones\":[]},\"version\":1}]"
+        }
+      },
+      "_snapshot:index": [
+        {
+          "id": "0202020202020202",
+          "kind": "pre-restore",
+          "createdAt": 1000000000000,
+          "watermark": 3,
+          "size": 1155,
+          "counts": {},
+          "digest": "5a55148233cbdfbb793162b98f6b6606cfdb8f22e8d78debc7dde44b6b0562ab"
+        },
+        {
+          "id": "0101010101010101",
+          "kind": "manual",
+          "createdAt": 1000000000000,
+          "watermark": 3,
+          "size": 1652,
+          "counts": {},
+          "digest": "814457f6891a36be7e84f6680f81b32b70ee0ed235f66ac51722a6bb287805e3"
+        }
+      ],
+      "_snapshot:0202020202020202": {
+        "manifest": {
+          "format": "shelveslabs-backup",
+          "formatVersion": 1,
+          "product": "app",
+          "createdAt": "2001-09-09T01:46:40.000Z",
+          "scope": "all",
+          "complete": true,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2,
+              "path": "documents/settings.json",
+              "size": 70,
+              "sha256": "164091641bcd6974c5ca755336f0671261f9c7ae90d40b0da70832889512e946",
+              "records": 1
+            },
+            {
+              "id": "notes",
+              "version": 1,
+              "path": "documents/notes.json",
+              "size": 277,
+              "sha256": "db49e6e86d3c829a9416f7edf1fec6b3985cab41403ab2e627bba1b49dbd0416",
+              "records": 3
+            },
+            {
+              "id": "usage",
+              "version": 1,
+              "path": "history/usage.json",
+              "size": 2,
+              "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "records": 0
+            }
+          ]
+        },
+        "entries": {
+          "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"theme\":\"dark\"},\"version\":2}]",
+          "documents/notes.json": "[{\"account\":\"u1\",\"id\":\"a\",\"revision\":2,\"updatedAt\":1000,\"value\":{\"text\":\"later\"},\"version\":1},{\"account\":\"u1\",\"id\":\"n\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"new\"},\"version\":1},{\"account\":\"u2\",\"id\":\"b\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"text\":\"beta\"},\"version\":1}]",
+          "history/usage.json": "[]"
+        }
+      }
+    }
+  },
+  {
+    "name": "a reset of one dataset and of all",
+    "before": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_reset",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "options": {
+            "datasets": ["notes"],
+            "withoutRestorePoint": true
+          }
+        },
+        "answer": {
+          "ok": true,
+          "removed": 2
+        }
+      },
+      {
+        "method": "data_reset",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "options": {}
+        },
+        "answer": {
+          "ok": true,
+          "removed": 4
+        }
+      }
+    ],
+    "after": {
+      "_snapshot:0101010101010101": {
+        "manifest": {
+          "format": "shelveslabs-backup",
+          "formatVersion": 1,
+          "product": "app",
+          "createdAt": "2001-09-09T01:46:40.000Z",
+          "scope": "all",
+          "complete": true,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2,
+              "path": "documents/settings.json",
+              "size": 70,
+              "sha256": "164091641bcd6974c5ca755336f0671261f9c7ae90d40b0da70832889512e946",
+              "records": 1
+            },
+            {
+              "id": "notes",
+              "version": 1,
+              "path": "documents/notes.json",
+              "size": 2,
+              "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "records": 0
+            },
+            {
+              "id": "usage",
+              "version": 1,
+              "path": "history/usage.json",
+              "size": 473,
+              "sha256": "eb919db82c2e50274536df37b6b44432c445e38855c92f8e8eb8e6b45277a779",
+              "records": 1,
+              "period": {
+                "from": "2026-03",
+                "to": "2026-03"
+              }
+            }
+          ]
+        },
+        "entries": {
+          "documents/settings.json": "[{\"revision\":1,\"updatedAt\":1000,\"value\":{\"theme\":\"dark\"},\"version\":2}]",
+          "documents/notes.json": "[]",
+          "history/usage.json": "[{\"account\":\"u1\",\"id\":\"2026-03\",\"revision\":1,\"updatedAt\":1000,\"value\":{\"coverage\":[{\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"range\":{\"from\":\"2026-03-01\",\"to\":\"2026-03-03\"}}],\"records\":[{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-01\",\"revision\":1,\"value\":2},{\"at\":1000,\"kind\":\"count\",\"metric\":\"played\",\"origin\":{\"device\":\"tablet\",\"epoch\":1},\"period\":\"2026-03-02\",\"revision\":1,\"value\":3}],\"tombstones\":[]},\"version\":1}]"
+        }
+      },
+      "_snapshot:index": [
+        {
+          "id": "0101010101010101",
+          "kind": "pre-reset",
+          "createdAt": 1000000000000,
+          "watermark": 3,
+          "size": 1426,
+          "counts": {},
+          "digest": "9dec8de1486ea4df97bcf0fb784f30c6335aa03bd4888b29383040cf88c9a0f7"
+        }
+      ]
+    }
+  }
+]

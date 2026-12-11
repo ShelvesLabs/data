@@ -1,0 +1,114 @@
+[
+  {
+    "file": "over-size.slvault",
+    "code": "too-large",
+    "accept": {
+      "maxBytes": 100
+    }
+  },
+  {
+    "file": "bomb-honest.slvault",
+    "code": "too-large"
+  },
+  {
+    "file": "bomb-lying.slvault",
+    "code": "too-large"
+  },
+  {
+    "file": "wide.slvault",
+    "code": "too-large"
+  },
+  {
+    "file": "many.slvault",
+    "code": "too-large"
+  },
+  {
+    "file": "dot-dot.slvault",
+    "code": "bad-path"
+  },
+  {
+    "file": "absolute.slvault",
+    "code": "bad-path"
+  },
+  {
+    "file": "drive.slvault",
+    "code": "bad-path"
+  },
+  {
+    "file": "backslash.slvault",
+    "code": "bad-path"
+  },
+  {
+    "file": "link.slvault",
+    "code": "bad-path"
+  },
+  {
+    "file": "duplicate.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "encrypted.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "broken-stream.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "not-utf8.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "manifest-last.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "unlisted.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "unlisted-text.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "missing-text.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "checksum-text.slvault",
+    "code": "checksum"
+  },
+  {
+    "file": "not-json.slvault",
+    "code": "bad-entry"
+  },
+  {
+    "file": "unknown-bytes.slvault",
+    "code": "unknown-format"
+  },
+  {
+    "file": "short-zip.slvault",
+    "code": "unknown-format"
+  },
+  {
+    "file": "other-format.slvault",
+    "code": "unknown-format"
+  },
+  {
+    "file": "newer-format.slvault",
+    "code": "newer-format"
+  },
+  {
+    "file": "other-product.slvault",
+    "code": "wrong-product"
+  },
+  {
+    "file": "other-scope.slvault",
+    "code": "wrong-scope",
+    "accept": {
+      "scope": {
+        "account": "u9"
+      }
+    }
+  }
+]

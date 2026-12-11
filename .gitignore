@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+.DS_Store
+*.tgz
+*.tsbuildinfo
+.env
+__pycache__
+.venv
+.ruff_cache

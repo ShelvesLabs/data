@@ -1,0 +1,675 @@
+{
+  "before": {
+    "settings": {
+      "version": 1,
+      "revision": 1,
+      "updatedAt": 0,
+      "value": {
+        "theme": "dark"
+      }
+    },
+    "notes:u1:a": {
+      "version": 1,
+      "revision": 1,
+      "updatedAt": 0,
+      "value": {
+        "text": "a"
+      }
+    }
+  },
+  "changes": [
+    {
+      "key": "settings",
+      "value": {
+        "version": 1,
+        "revision": 2,
+        "updatedAt": 0,
+        "value": {
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "key": "notes:u1:b",
+      "value": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 0,
+        "value": {
+          "text": "b é"
+        }
+      }
+    },
+    {
+      "key": "notes:u1:a"
+    }
+  ],
+  "cuts": [
+    {
+      "cut": 0,
+      "stored": {
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "theme": "dark"
+          }
+        }
+      },
+      "recovery": "none",
+      "after": {
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "theme": "dark"
+          }
+        }
+      }
+    },
+    {
+      "cut": 1,
+      "stored": {
+        "_staged:0": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        },
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "theme": "dark"
+          }
+        }
+      },
+      "recovery": "none",
+      "after": {
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "theme": "dark"
+          }
+        }
+      }
+    },
+    {
+      "cut": 2,
+      "stored": {
+        "_staged:0": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        },
+        "_staged:1": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "theme": "dark"
+          }
+        }
+      },
+      "recovery": "none",
+      "after": {
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "theme": "dark"
+          }
+        }
+      }
+    },
+    {
+      "cut": 3,
+      "stored": {
+        "_journal": {
+          "step": "apply",
+          "entries": [
+            {
+              "key": "settings",
+              "staged": "_staged:0",
+              "sum": "fd10458d3e7f25032cc417ce6a948ebb326d1ab31408a4376cbd7fa6afc4bcab"
+            },
+            {
+              "key": "notes:u1:b",
+              "staged": "_staged:1",
+              "sum": "47529023a44aa454b027b12a7f333b882e4fa6c8cc5e0034b656780b03bcb8f4"
+            },
+            {
+              "key": "notes:u1:a"
+            }
+          ]
+        },
+        "_staged:0": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        },
+        "_staged:1": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "theme": "dark"
+          }
+        }
+      },
+      "recovery": "finished",
+      "after": {
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      }
+    },
+    {
+      "cut": 4,
+      "stored": {
+        "_journal": {
+          "step": "apply",
+          "entries": [
+            {
+              "key": "settings",
+              "staged": "_staged:0",
+              "sum": "fd10458d3e7f25032cc417ce6a948ebb326d1ab31408a4376cbd7fa6afc4bcab"
+            },
+            {
+              "key": "notes:u1:b",
+              "staged": "_staged:1",
+              "sum": "47529023a44aa454b027b12a7f333b882e4fa6c8cc5e0034b656780b03bcb8f4"
+            },
+            {
+              "key": "notes:u1:a"
+            }
+          ]
+        },
+        "_staged:0": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        },
+        "_staged:1": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      },
+      "recovery": "finished",
+      "after": {
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      }
+    },
+    {
+      "cut": 5,
+      "stored": {
+        "_journal": {
+          "step": "apply",
+          "entries": [
+            {
+              "key": "settings",
+              "staged": "_staged:0",
+              "sum": "fd10458d3e7f25032cc417ce6a948ebb326d1ab31408a4376cbd7fa6afc4bcab"
+            },
+            {
+              "key": "notes:u1:b",
+              "staged": "_staged:1",
+              "sum": "47529023a44aa454b027b12a7f333b882e4fa6c8cc5e0034b656780b03bcb8f4"
+            },
+            {
+              "key": "notes:u1:a"
+            }
+          ]
+        },
+        "_staged:0": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        },
+        "_staged:1": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      },
+      "recovery": "finished",
+      "after": {
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      }
+    },
+    {
+      "cut": 6,
+      "stored": {
+        "_journal": {
+          "step": "apply",
+          "entries": [
+            {
+              "key": "settings",
+              "staged": "_staged:0",
+              "sum": "fd10458d3e7f25032cc417ce6a948ebb326d1ab31408a4376cbd7fa6afc4bcab"
+            },
+            {
+              "key": "notes:u1:b",
+              "staged": "_staged:1",
+              "sum": "47529023a44aa454b027b12a7f333b882e4fa6c8cc5e0034b656780b03bcb8f4"
+            },
+            {
+              "key": "notes:u1:a"
+            }
+          ]
+        },
+        "_staged:0": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        },
+        "_staged:1": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      },
+      "recovery": "finished",
+      "after": {
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      }
+    },
+    {
+      "cut": 7,
+      "stored": {
+        "_staged:0": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        },
+        "_staged:1": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      },
+      "recovery": "none",
+      "after": {
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      }
+    },
+    {
+      "cut": 8,
+      "stored": {
+        "_staged:1": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      },
+      "recovery": "none",
+      "after": {
+        "notes:u1:b": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "b é"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      }
+    },
+    {
+      "cut": "tampered",
+      "stored": {
+        "_journal": {
+          "step": "apply",
+          "entries": [
+            {
+              "key": "settings",
+              "staged": "_staged:0",
+              "sum": "fd10458d3e7f25032cc417ce6a948ebb326d1ab31408a4376cbd7fa6afc4bcab"
+            },
+            {
+              "key": "notes:u1:b",
+              "staged": "_staged:1",
+              "sum": "47529023a44aa454b027b12a7f333b882e4fa6c8cc5e0034b656780b03bcb8f4"
+            },
+            {
+              "key": "notes:u1:a"
+            }
+          ]
+        },
+        "_staged:0": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        },
+        "_staged:1": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "changed"
+          }
+        },
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      },
+      "recovery": "rolled-back",
+      "after": {
+        "notes:u1:a": {
+          "version": 1,
+          "revision": 1,
+          "updatedAt": 0,
+          "value": {
+            "text": "a"
+          }
+        },
+        "settings": {
+          "version": 1,
+          "revision": 2,
+          "updatedAt": 0,
+          "value": {
+            "theme": "light"
+          }
+        }
+      }
+    }
+  ]
+}

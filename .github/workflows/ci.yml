@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    uses: shelveslabs/.github/.github/workflows/node-package.yml@main
+    with:
+      node-versions: '["26"]'
+      pack-checks: true
+      upload-tarball: true
+
+  # The node job's `check` runs the backend's tests with the runner's python3 too.
+  backend:
+    uses: shelveslabs/.github/.github/workflows/python-package.yml@main
+    with:
+      working-directory: backend
+      commands: |
+        uv run --locked python -I -B -m unittest discover -s tests -t . -b
+        uv run --locked ruff check
+        uv run --locked ruff format --check
+
+  # Required status check: `ci / validate`.
+  validate:
+    name: ci / validate
+    needs: [node, backend, compliance-backend]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ needs.node.result }} ${{ needs.backend.result }} ${{ needs.compliance-backend.result }}
+        run: test "$RESULTS" = "success success success"
+
+  # Required status check: `compliance / validate`.
+  compliance:
+    uses: shelveslabs/.github/.github/workflows/compliance.yml@main
+
+  # The backend's development dependencies, from its uv.lock.
+  compliance-backend:
+    uses: shelveslabs/.github/.github/workflows/compliance.yml@main
+    with:
+      js-licenses: false
+      working-directory: backend

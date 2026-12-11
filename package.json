@@ -1,0 +1,109 @@
+{
+  "name": "@shelveslabs/data",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local data for plugins: stores over a key-value port or files, datasets with a scope and a durability, versioned documents and collections, journaled transactions, migrations and quotas.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./backend": {
+      "import": {
+        "types": "./dist/backend.d.ts",
+        "default": "./dist/backend.js"
+      },
+      "require": {
+        "types": "./dist/backend.d.cts",
+        "default": "./dist/backend.cjs"
+      }
+    },
+    "./history": {
+      "import": {
+        "types": "./dist/history.d.ts",
+        "default": "./dist/history.js"
+      },
+      "require": {
+        "types": "./dist/history.d.cts",
+        "default": "./dist/history.cjs"
+      }
+    },
+    "./testing": {
+      "import": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
+      },
+      "require": {
+        "types": "./dist/testing.d.cts",
+        "default": "./dist/testing.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "backend/shelveslabs_data",
+    "!**/__pycache__",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "lint": "biome lint",
+    "format": "biome format --write",
+    "format:check": "biome format",
+    "test": "vitest run --project unit",
+    "test:coverage": "vitest run --project unit --coverage",
+    "check:pack": "publint && attw --pack . --profile node16 --entrypoints . ./backend ./history ./testing && vitest run --project package",
+    "test:backend": "node scripts/test-backend.mjs",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run test:coverage && pnpm run test:backend",
+    "version": "node scripts/backend-version.mjs"
+  },
+  "keywords": [
+    "storage",
+    "datasets",
+    "transactions",
+    "migrations",
+    "backup"
+  ],
+  "author": "Jonathan Santos",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shelveslabs/data.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shelveslabs/data/issues"
+  },
+  "homepage": "https://github.com/shelveslabs/data#readme",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "~2.6.7",
+    "@types/node": "^26.6.6",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitest/coverage-v8": "^5.1.0",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.7",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.0"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

@@ -1,0 +1,1704 @@
+[
+  {
+    "name": "writes parts, then answers a range",
+    "before": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_history_write",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "account": "u1",
+          "parts": [
+            {
+              "id": "2026-03",
+              "records": [
+                {
+                  "origin": {
+                    "device": "tablet",
+                    "epoch": 1
+                  },
+                  "period": "2026-03-02",
+                  "metric": "played",
+                  "kind": "count",
+                  "value": 4,
+                  "revision": 1,
+                  "at": 2000
+                },
+                {
+                  "origin": {
+                    "device": "tablet",
+                    "epoch": 1
+                  },
+                  "period": "2026-03-05",
+                  "metric": "battery",
+                  "kind": "last",
+                  "value": 80,
+                  "revision": 1,
+                  "at": 1000
+                }
+              ],
+              "coverage": [
+                {
+                  "origin": {
+                    "device": "tablet",
+                    "epoch": 1
+                  },
+                  "range": {
+                    "from": "2026-03-03",
+                    "to": "2026-03-06"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "2026-04",
+              "records": [
+                {
+                  "origin": {
+                    "device": "tablet",
+                    "epoch": 1
+                  },
+                  "period": "2026-04-01",
+                  "metric": "played",
+                  "kind": "count",
+                  "value": 1,
+                  "revision": 1,
+                  "at": 1000
+                }
+              ],
+              "coverage": []
+            }
+          ]
+        },
+        "answer": {
+          "ok": true
+        }
+      },
+      {
+        "method": "data_history_query",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "query": {
+            "account": "u1",
+            "range": {
+              "from": "2026-03-01",
+              "to": "2026-04-02"
+            },
+            "metrics": ["played", "battery", "none"]
+          }
+        },
+        "answer": {
+          "ok": true,
+          "results": [
+            {
+              "metric": "played",
+              "value": 10,
+              "covered": [
+                {
+                  "from": "2026-03-01",
+                  "to": "2026-03-06"
+                }
+              ],
+              "status": "partial"
+            },
+            {
+              "metric": "battery",
+              "value": 80,
+              "covered": [
+                {
+                  "from": "2026-03-01",
+                  "to": "2026-03-06"
+                }
+              ],
+              "status": "partial"
+            },
+            {
+              "metric": "none",
+              "covered": [
+                {
+                  "from": "2026-03-01",
+                  "to": "2026-03-06"
+                }
+              ],
+              "status": "partial"
+            }
+          ]
+        }
+      },
+      {
+        "method": "data_history_query",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "query": {
+            "range": {
+              "from": "2026-03-05",
+              "to": "2026-03-01"
+            },
+            "metrics": ["played"]
+          }
+        },
+        "answer": {
+          "ok": false,
+          "code": "bad-range",
+          "params": {
+            "from": "2026-03-05",
+            "to": "2026-03-01"
+          }
+        }
+      },
+      {
+        "method": "data_history_query",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "query": {
+            "range": {
+              "from": "2026-02-30",
+              "to": "2026-03-01"
+            },
+            "metrics": ["played"]
+          }
+        },
+        "answer": {
+          "ok": false,
+          "code": "bad-period",
+          "params": {
+            "from": "2026-02-30",
+            "to": "2026-03-01"
+          }
+        }
+      }
+    ],
+    "after": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-05",
+              "metric": "battery",
+              "kind": "last",
+              "value": 80,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 7,
+              "revision": 2,
+              "at": 2000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-06"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      },
+      "usage:u1:2026-04": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-04-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 1,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      }
+    }
+  },
+  {
+    "name": "a consolidated month holds the days it folded",
+    "before": {
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 30,
+              "revision": 3,
+              "at": 1000,
+              "folded": ["2026-03-01", "2026-03-02"]
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 7,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 5,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-04",
+              "metric": "battery",
+              "kind": "last",
+              "value": 50,
+              "revision": 1,
+              "at": 3000
+            },
+            {
+              "origin": {
+                "device": "laptop",
+                "epoch": 1
+              },
+              "period": "2026-03-04",
+              "metric": "battery",
+              "kind": "last",
+              "value": 60,
+              "revision": 1,
+              "at": 2000
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_history_query",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "query": {
+            "account": "u1",
+            "range": {
+              "from": "2026-03-01",
+              "to": "2026-04-01"
+            },
+            "metrics": ["played", "battery"]
+          }
+        },
+        "answer": {
+          "ok": true,
+          "results": [
+            {
+              "metric": "played",
+              "value": 35,
+              "covered": [],
+              "status": "unknown"
+            },
+            {
+              "metric": "battery",
+              "value": 50,
+              "covered": [],
+              "status": "unknown"
+            }
+          ]
+        }
+      },
+      {
+        "method": "data_history_query",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "query": {
+            "account": "u1",
+            "range": {
+              "from": "2026-03-02",
+              "to": "2026-03-04"
+            },
+            "metrics": ["played"],
+            "entities": ["x"]
+          }
+        },
+        "answer": {
+          "ok": true,
+          "results": [
+            {
+              "metric": "played",
+              "entity": "x",
+              "covered": [],
+              "status": "unknown"
+            }
+          ]
+        }
+      },
+      {
+        "method": "data_history_consolidate",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "month": "2026-05"
+        },
+        "answer": {
+          "ok": true,
+          "changed": 1
+        }
+      },
+      {
+        "method": "data_history_consolidate",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "month": "2026-05",
+          "account": "u1"
+        },
+        "answer": {
+          "ok": true,
+          "changed": 0
+        }
+      }
+    ],
+    "after": {
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "laptop",
+                "epoch": 1
+              },
+              "period": "2026-03",
+              "metric": "battery",
+              "kind": "last",
+              "value": 60,
+              "revision": 2,
+              "at": 2000,
+              "folded": ["2026-03-04"]
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03",
+              "metric": "battery",
+              "kind": "last",
+              "value": 50,
+              "revision": 2,
+              "at": 3000,
+              "folded": ["2026-03-04"]
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 35,
+              "revision": 4,
+              "at": 1000,
+              "folded": ["2026-03-01", "2026-03-02", "2026-03-03"]
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      }
+    }
+  },
+  {
+    "name": "a retention folds old years and months",
+    "before": {
+      "usage:u1:2024-11": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2024-11-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 1,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2024-11-01",
+                "to": "2024-12-01"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      },
+      "usage:u1:2024-12": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2024-12-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2024-12",
+              "metric": "played",
+              "kind": "count",
+              "value": 10,
+              "revision": 1,
+              "at": 1000,
+              "folded": ["2024-12-01"]
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      },
+      "usage:u1:2026-01": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-01-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      },
+      "usage:u2:2026-04": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-04-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 4,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_history_retain",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "month": "2026-04",
+          "daily": 2,
+          "monthly": 12
+        },
+        "answer": {
+          "ok": true,
+          "changed": 4
+        }
+      }
+    ],
+    "after": {
+      "usage:u1:2026-01": {
+        "version": 1,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 2,
+              "at": 1000,
+              "folded": ["2026-01-03"]
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      },
+      "usage:u2:2026-04": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-04-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 4,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      },
+      "usage:u1:2024": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2024",
+              "metric": "played",
+              "kind": "count",
+              "value": 13,
+              "revision": 3,
+              "at": 1000,
+              "folded": ["2024-11", "2024-12"]
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2024-11-01",
+                "to": "2024-12-01"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    }
+  },
+  {
+    "name": "removal leaves tombstones a merge respects unless it revives",
+    "before": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-01",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-02",
+              "metric": "played",
+              "kind": "count",
+              "value": 3,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-03-03"
+              }
+            }
+          ],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_history_remove",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "account": "u1",
+          "range": {
+            "from": "2026-03-02",
+            "to": "2026-03-03"
+          },
+          "at": 5000
+        },
+        "answer": {
+          "ok": true,
+          "changed": 1
+        }
+      },
+      {
+        "method": "data_history_merge",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "revive": false,
+          "segments": [
+            {
+              "account": "u1",
+              "id": "2026-03",
+              "segment": {
+                "records": [
+                  {
+                    "origin": {
+                      "device": "tablet",
+                      "epoch": 1
+                    },
+                    "period": "2026-03-02",
+                    "metric": "played",
+                    "kind": "count",
+                    "value": 9,
+                    "revision": 5,
+                    "at": 1000
+                  },
+                  {
+                    "origin": {
+                      "device": "tablet",
+                      "epoch": 1
+                    },
+                    "period": "2026-03-09",
+                    "metric": "played",
+                    "kind": "count",
+                    "value": 1,
+                    "revision": 1,
+                    "at": 1000
+                  }
+                ],
+                "coverage": [],
+                "tombstones": []
+              }
+            },
+            {
+              "account": "u2",
+              "id": "2026",
+              "segment": {
+                "records": [
+                  {
+                    "origin": {
+                      "device": "tablet",
+                      "epoch": 1
+                    },
+                    "period": "2026",
+                    "metric": "played",
+                    "kind": "count",
+                    "value": 40,
+                    "revision": 1,
+                    "at": 1000,
+                    "folded": ["2026-01"]
+                  }
+                ],
+                "coverage": [],
+                "tombstones": []
+              }
+            }
+          ]
+        },
+        "answer": {
+          "ok": true
+        }
+      },
+      {
+        "method": "data_history_merge",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "revive": true,
+          "segments": [
+            {
+              "account": "u1",
+              "id": "2026-03",
+              "segment": {
+                "records": [
+                  {
+                    "origin": {
+                      "device": "tablet",
+                      "epoch": 1
+                    },
+                    "period": "2026-03-02",
+                    "metric": "played",
+                    "kind": "count",
+                    "value": 9,
+                    "revision": 5,
+                    "at": 1000
+                  }
+                ],
+                "coverage": [],
+                "tombstones": []
+              }
+            }
+          ]
+        },
+        "answer": {
+          "ok": true
+        }
+      },
+      {
+        "method": "data_history_remove",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "at": 6000
+        },
+        "answer": {
+          "ok": true,
+          "changed": 2
+        }
+      },
+      {
+        "method": "data_history_remove",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "range": {
+            "from": "2026-03-02",
+            "to": "2026-03-02"
+          },
+          "at": 7000
+        },
+        "answer": {
+          "ok": false,
+          "code": "bad-range",
+          "params": {
+            "from": "2026-03-02",
+            "to": "2026-03-02"
+          }
+        }
+      }
+    ],
+    "after": {
+      "settings": {
+        "version": 2,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "notes:u1:a": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "alpha"
+        }
+      },
+      "notes:u2:b": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "beta"
+        }
+      },
+      "tokens": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "secret"
+        }
+      },
+      "cache": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "text": "warm"
+        }
+      },
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 5,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [],
+          "coverage": [],
+          "tombstones": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "metric": "played",
+              "kind": "count",
+              "range": {
+                "from": "2026-03-01",
+                "to": "2026-04-01"
+              },
+              "at": 6000
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "metric": "played",
+              "kind": "count",
+              "range": {
+                "from": "2026-03-02",
+                "to": "2026-03-03"
+              },
+              "at": 5000
+            }
+          ]
+        }
+      },
+      "usage:u2:2026": {
+        "version": 1,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [],
+          "coverage": [],
+          "tombstones": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "metric": "played",
+              "kind": "count",
+              "range": {
+                "from": "2026-01-01",
+                "to": "2027-01-01"
+              },
+              "at": 6000
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "a merge keeps a consolidated month and adds only the days it lacks",
+    "before": {
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 1,
+        "updatedAt": 1000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 30,
+              "revision": 1,
+              "at": 1000,
+              "folded": ["2026-03-01", "2026-03-02"]
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      }
+    },
+    "calls": [
+      {
+        "method": "data_history_merge",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "usage",
+          "revive": false,
+          "segments": [
+            {
+              "account": "u1",
+              "id": "2026-03",
+              "segment": {
+                "records": [
+                  {
+                    "origin": {
+                      "device": "tablet",
+                      "epoch": 1
+                    },
+                    "period": "2026-03-01",
+                    "metric": "played",
+                    "kind": "count",
+                    "value": 9,
+                    "revision": 1,
+                    "at": 1000
+                  },
+                  {
+                    "origin": {
+                      "device": "tablet",
+                      "epoch": 1
+                    },
+                    "period": "2026-03-15",
+                    "metric": "played",
+                    "kind": "count",
+                    "value": 2,
+                    "revision": 1,
+                    "at": 1000
+                  }
+                ],
+                "coverage": [],
+                "tombstones": []
+              }
+            }
+          ]
+        },
+        "answer": {
+          "ok": true
+        }
+      },
+      {
+        "method": "data_history_write",
+        "args": {
+          "product": "app",
+          "active": "u1",
+          "now": 1000000000000,
+          "watermark": 3,
+          "datasets": [
+            {
+              "id": "settings",
+              "version": 2
+            },
+            {
+              "id": "notes",
+              "version": 1
+            },
+            {
+              "id": "tokens",
+              "version": 1
+            },
+            {
+              "id": "cache",
+              "version": 1
+            },
+            {
+              "id": "usage",
+              "version": 1
+            }
+          ],
+          "dataset": "nothing",
+          "account": "u1",
+          "parts": []
+        },
+        "answer": {
+          "ok": false,
+          "code": "unknown-dataset",
+          "params": {
+            "dataset": "nothing"
+          }
+        }
+      }
+    ],
+    "after": {
+      "usage:u1:2026-03": {
+        "version": 1,
+        "revision": 2,
+        "updatedAt": 1000000000000,
+        "value": {
+          "records": [
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03",
+              "metric": "played",
+              "kind": "count",
+              "value": 30,
+              "revision": 1,
+              "at": 1000,
+              "folded": ["2026-03-01", "2026-03-02"]
+            },
+            {
+              "origin": {
+                "device": "tablet",
+                "epoch": 1
+              },
+              "period": "2026-03-15",
+              "metric": "played",
+              "kind": "count",
+              "value": 2,
+              "revision": 1,
+              "at": 1000
+            }
+          ],
+          "coverage": [],
+          "tombstones": []
+        }
+      }
+    }
+  }
+]

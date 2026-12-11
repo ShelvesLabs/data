@@ -1,0 +1,32 @@
+name: Release
+
+# Keep this file as .github/workflows/release.yml: the package's trusted publisher on npmjs.com
+# names it.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    uses: shelveslabs/.github/.github/workflows/release-npm.yml@main
+    with:
+      scripts: "check build"
+      pack-checks: true
+      # Repositories this package uses through `link:`, in build order.
+      siblings: ""
+      app-client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.ORG_BOT_PRIVATE_KEY }}

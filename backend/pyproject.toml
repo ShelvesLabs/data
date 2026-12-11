@@ -1,0 +1,24 @@
+[project]
+name = "shelveslabs-data"
+version = "0.0.0"
+description = "The file side of @shelveslabs/data: atomic files, journaled commits and backup files."
+license = "MIT"
+authors = [{ name = "Jonathan Santos" }]
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["ruff==0.17.5"]
+
+[project.urls]
+Repository = "https://github.com/shelveslabs/data"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+extend-select = ["C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 5

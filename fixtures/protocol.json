@@ -1,0 +1,32 @@
+{
+  "protocol": 1,
+  "context": ["product", "active", "now", "watermark", "datasets", "minimumGap", "warnAt"],
+  "methods": {
+    "data_protocol": [],
+    "data_open": ["folder"],
+    "data_read": ["folder", "key"],
+    "data_write": ["folder", "key", "value"],
+    "data_remove": ["folder", "key"],
+    "data_list": ["folder"],
+    "data_measure": ["folder"],
+    "data_commit": ["folder", "changes"],
+    "data_export": ["folder", "name", "capture", "container"],
+    "data_backup_read": ["folder", "name", "products", "scope", "maxBytes"],
+    "data_capture": ["folder", "options"],
+    "data_snapshot": ["folder", "kind", "counts", "partial"],
+    "data_snapshots": ["folder"],
+    "data_snapshot_remove": ["folder", "id"],
+    "data_snapshot_read": ["folder", "id"],
+    "data_import_plan": ["folder", "capture", "options"],
+    "data_import": ["folder", "capture", "options"],
+    "data_restore": ["folder", "id", "options"],
+    "data_reset": ["folder", "options"],
+    "data_recover": ["folder", "only"],
+    "data_history_write": ["folder", "dataset", "account", "parts"],
+    "data_history_query": ["folder", "dataset", "query"],
+    "data_history_consolidate": ["folder", "dataset", "month", "account"],
+    "data_history_retain": ["folder", "dataset", "month", "daily", "monthly", "account"],
+    "data_history_remove": ["folder", "dataset", "range", "at", "account"],
+    "data_history_merge": ["folder", "dataset", "segments", "revive"]
+  }
+}
