@@ -19,7 +19,7 @@ from .history.writer import write_parts
 from .session import Session
 from .snapshots import read_snapshot, remove_snapshot, snapshot_index, take_snapshot
 from .startup import recover_at_start
-from .transfer import import_capture, inspect_capture, reset_data, restore_snapshot
+from .transfer import import_capture, preview_capture, reset_data, restore_snapshot
 
 
 def _now(context: dict[str, Any]) -> int:
@@ -98,7 +98,7 @@ class Operations:
     def data_import_plan(
         self, folder: Any = None, capture: Any = None, options: Any = None, **context: Any
     ) -> Answer:
-        preview = inspect_capture(self._session(folder, context), capture, options or {})
+        preview = preview_capture(self._session(folder, context), capture, options or {})
         return answer(preview=preview)
 
     @answering

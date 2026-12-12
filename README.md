@@ -67,7 +67,7 @@ the user takes by hand. Import, restore, reset and stored migrations take one fi
 it cannot be taken unless the user chose to go on without it.
 
 `data.exportBackup` writes the essential datasets as a ZIP archive or as one JSON text, and answers
-only after the file reads back and verifies. `data.inspectBackup` shows what an import would add,
+only after the file reads back and verifies. `data.previewImport` shows what an import would add,
 replace, keep or remove; `data.importBackup` applies it in one commit, after checking the file's
 size, paths, entries, checksums, format, product and scope. `data.backupDocuments` and
 `data.snapshots.documents` read one dataset's documents from a file or a snapshot, migrated as a

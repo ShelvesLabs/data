@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { done, type ErrorCode, fail } from "../src/errors";
 import {
   type Dataset,
   fileStore,
@@ -7,8 +8,9 @@ import {
   openData,
   type Store,
 } from "../src/index";
+import { commitChanges } from "../src/journal";
 import { faultyStore, memoryBackend, memoryKeyValue } from "../src/testing/index";
-import { dataset, listingKeyValue, type Settings, unwrap } from "./helpers";
+import { contents, dataset, listingKeyValue, type Settings, unwrap } from "./helpers";
 
 const parts = dataset<Settings>({ id: "parts" });
 const ids = ["a", "b", "c"];
@@ -90,6 +92,19 @@ describe.each([
       expect(await leftovers(inner)).toEqual([]);
     }
   });
+
+  it("undoes the applied part of a cut commit whose staged value changed", async () => {
+    for (const cut of [5, 6]) {
+      const inner = create();
+      await cutAt(inner, cut);
+      await inner.write("_staged:2", { tampered: true });
+      expect(await themes(inner)).toEqual({
+        recovery: { ok: true, value: "rolled-back" },
+        themes: ["old", "old", "old"],
+      });
+      expect(await leftovers(inner)).toEqual([]);
+    }
+  });
 });
 
 describe("transactions of one consumer", () => {
@@ -157,6 +172,33 @@ describe("transactions of one consumer", () => {
     const { data } = await openData({ product: "app", store: faults.store });
     expect(await data.transaction(() => {})).toEqual({ ok: true, value: undefined });
     expect(faults.changes()).toBe(0);
+  });
+});
+
+describe("a commit whose earlier value does not read", () => {
+  const unreadable = (code: ErrorCode) => {
+    const inner = memoryStore();
+    const store: Store = {
+      ...inner,
+      read: (key) => (key === "a" ? Promise.resolve(fail(code)) : inner.read(key)),
+    };
+    return { inner, store };
+  };
+
+  it("still writes over a corrupt one", async () => {
+    const { inner, store } = unreadable("corrupt");
+    expect(await commitChanges(store, [{ key: "a", value: 1 }])).toEqual(done);
+    expect(await contents(inner)).toEqual({ a: 1 });
+  });
+
+  it("stops before staging anything when the store fails", async () => {
+    const { inner, store } = unreadable("unavailable");
+    const changes = [
+      { key: "b", value: 2 },
+      { key: "a", value: 1 },
+    ];
+    expect(await commitChanges(store, changes)).toMatchObject({ code: "unavailable" });
+    expect(await contents(inner)).toEqual({});
   });
 });
 

@@ -310,7 +310,7 @@ export const openedBackup = (
     : Promise.resolve(succeed(file));
 
 /** What importing a verified capture would do, with the current state untouched. */
-export async function inspectCapture(
+export async function previewCapture(
   ctx: Context,
   capture: Capture,
   options: TransferOptions = {},

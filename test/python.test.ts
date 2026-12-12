@@ -77,7 +77,7 @@ describe("the backend package", () => {
       unwrap(await backend.exportBackup(capture, file, container));
       expect(unwrap(await backend.readBackup(file, { products: ["app"] }))).toEqual(capture);
       expect(
-        await data.inspectBackup(unwrap(await backend.readBackup(file, { products: ["app"] }))),
+        await data.previewImport(unwrap(await backend.readBackup(file, { products: ["app"] }))),
       ).toMatchObject({ ok: true });
     }
     expect(await data.exportBackup({ container: "text" })).toMatchObject({ ok: true });

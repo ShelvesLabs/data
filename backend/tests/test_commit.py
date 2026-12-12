@@ -55,6 +55,26 @@ class Commit(InFolder):
                 recover(self.records)
                 self.assertIn(contents(self.records), (BEFORE, AFTER))
 
+    def test_undoes_the_applied_part_of_a_cut_commit_whose_staged_value_changed(self):
+        for count in (4, 5):
+            with self.subTest(cut=count):
+                self.seed()
+                with cut_after(count), self.assertRaises(OSError):
+                    commit(self.records, CHANGES)
+                self.records.write("_staged:1", {"text": "changed"})
+                self.assertEqual(recover(self.records), "rolled-back")
+                self.assertEqual(contents(self.records), BEFORE)
+
+    def test_writes_over_a_corrupt_value_and_removes_it_when_undone(self):
+        self.seed()
+        (path,) = [p for p in self.folder.glob("*.record") if "notes:a" in p.read_text("utf-8")]
+        path.write_text(path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+        with cut_after(4), self.assertRaises(OSError):
+            commit(self.records, CHANGES)
+        self.records.write("_staged:1", {"text": "changed"})
+        self.assertEqual(recover(self.records), "rolled-back")
+        self.assertEqual(contents(self.records), {"settings": {"theme": "dark"}})
+
     def test_rolls_back_a_journal_that_does_not_read(self):
         self.seed()
         self.records.write("_journal", {"step": "apply", "entries": "nothing"})

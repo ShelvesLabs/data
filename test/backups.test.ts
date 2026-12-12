@@ -30,8 +30,8 @@ describe("a backup file", () => {
     const archive = unwrap(await data.exportBackup({ container: "archive" })) as Uint8Array;
     expect(text[0]).toBe("{");
     expect(archive[0]).toBe(0x50);
-    const fromText = unwrap(await data.inspectBackup(text));
-    expect(unwrap(await data.inspectBackup(archive))).toEqual(fromText);
+    const fromText = unwrap(await data.previewImport(text));
+    expect(unwrap(await data.previewImport(archive))).toEqual(fromText);
     expect(fromText.datasets.settings).toMatchObject({ keeps: 1, adds: 0 });
   });
 
@@ -75,7 +75,7 @@ describe("a backup file", () => {
       await data.writeDocument(settings, { theme: `t${step}` });
       await data.snapshots.create("automatic");
     }
-    expect((await data.inspectBackup(text)).ok).toBe(true);
+    expect((await data.previewImport(text)).ok).toBe(true);
   });
 });
 
