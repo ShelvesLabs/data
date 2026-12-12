@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Capture } from "../src/index";
-import { contents, DAY, notes, opened, settings, unwrap } from "./helpers";
+import { contents, DAY, heldIn, notes, opened, settings, unwrap } from "./helpers";
 
 const quarantined = async (store: Parameters<typeof contents>[0]) =>
   Object.keys(await contents(store)).filter((key) => key.startsWith("_quarantine:"));
@@ -66,7 +65,7 @@ describe("recovery at start", () => {
     unwrap(await data.importBackup(file));
     const [safety] = unwrap(await data.snapshots.list());
     expect(safety?.kind).toBe("pre-import");
-    const point = unwrap(await store.read(`_snapshot:${safety?.id}`)) as Capture;
+    const point = await heldIn(store, safety?.id ?? "");
     expect(point.manifest.complete).toEqual(["settings"]);
     expect(unwrap(await data.readDocument(settings))?.value).toEqual({ theme: "saved" });
   });

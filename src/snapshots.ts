@@ -1,9 +1,11 @@
 import { capture } from "./capture";
 import type { Context } from "./context";
+import { deflate, fromBase64, inflate, toBase64 } from "./deflate";
 import { type Capture, contentDigest, verified } from "./envelope";
 import { type Failure, fail, type Outcome, succeed } from "./errors";
 import { commitChanges } from "./journal";
-import { byteLength, canonical, hex } from "./text";
+import { byteLength, canonical, hex, utf8 } from "./text";
+import { decodeUtf8, LIMITS } from "./zip";
 
 /** Why a snapshot was taken. `manual` is the user's; every other kind is automatic. */
 export type SnapshotKind =
@@ -22,7 +24,7 @@ export interface SnapshotInfo {
   readonly kind: SnapshotKind;
   readonly createdAt: number;
   readonly watermark: number;
-  /** Bytes it takes in the store. */
+  /** Bytes of the capture it holds; the store keeps it deflated where the platform can. */
   readonly size: number;
   /** The figures the consumer asked to show with it. */
   readonly counts: Readonly<Record<string, number>>;
@@ -53,13 +55,44 @@ const isCapture = (raw: unknown): raw is Capture =>
   typeof (raw as Partial<Capture> | null)?.manifest === "object" &&
   typeof (raw as Partial<Capture>).entries === "object";
 
+/** A capture kept deflated: the zlib stream of its canonical text, in base64. */
+interface Packed {
+  readonly deflated: string;
+}
+
+const isPacked = (raw: unknown): raw is Packed =>
+  typeof (raw as Partial<Packed> | null)?.deflated === "string";
+
+async function packed(captured: Capture): Promise<Capture | Packed> {
+  const bytes = await deflate(utf8(canonical(captured)));
+  const text = bytes && toBase64(bytes);
+  return text === undefined ? captured : { deflated: text };
+}
+
+function parsed(text: string | undefined): unknown {
+  try {
+    return text === undefined ? undefined : JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** What a stored snapshot holds, deflated or not; `undefined` when it does not unpack. */
+async function unpacked(raw: unknown): Promise<unknown> {
+  if (!isPacked(raw)) return raw;
+  const bytes = fromBase64(raw.deflated);
+  const inflated = bytes && (await inflate(bytes, LIMITS.unpacked, "deflate"));
+  return inflated?.ok ? parsed(decodeUtf8(inflated.value)) : undefined;
+}
+
 /** A snapshot's capture, when it reads whole. */
 export async function readSnapshot(ctx: Context, id: string): Promise<Outcome<Capture>> {
   const read = await ctx.store.read(snapshotKey(id));
   if (!read.ok) return read;
   if (read.value === undefined) return fail("unknown-snapshot", { id });
-  if (!isCapture(read.value)) return fail("corrupt", { id });
-  const whole = verified(read.value, { products: [ctx.product] });
+  const stored = await unpacked(read.value);
+  if (!isCapture(stored)) return fail("corrupt", { id });
+  const whole = verified(stored, { products: [ctx.product] });
   return whole.ok ? whole : fail("corrupt", { id, code: whole.code });
 }
 
@@ -70,7 +103,7 @@ function tooSoon(ctx: Context, index: readonly SnapshotInfo[]): boolean {
 }
 
 async function written(ctx: Context, id: string, captured: Capture): Promise<Outcome<number>> {
-  const saved = await ctx.store.write(snapshotKey(id), captured);
+  const saved = await ctx.store.write(snapshotKey(id), await packed(captured));
   if (!saved.ok) return saved;
   const back = await readSnapshot(ctx, id);
   return back.ok ? succeed(byteLength(canonical(captured))) : back;

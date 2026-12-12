@@ -1,9 +1,13 @@
-"""Restore points in the store: taken from a capture of every account, read back before they count,
-rotated so the newest automatic ones and every manual one stay."""
+"""Restore points in the store: taken from a capture of every account, kept deflated, read back
+before they count, rotated so the newest automatic ones and every manual one stay."""
 
+import base64
+import json
+import zlib
 from typing import Any
 
 from .answers import Refused
+from .archive import UNPACKED
 from .capture import capture
 from .envelope import content_digest, verify
 from .session import Session
@@ -32,11 +36,38 @@ def _is_capture(raw: Any) -> bool:
     )
 
 
+def _packed(captured: dict[str, Any]) -> dict[str, str]:
+    """The zlib stream of the capture's canonical text, in base64."""
+    deflated = zlib.compress(canonical(captured).encode("utf-8"))
+    return {"deflated": base64.b64encode(deflated).decode("ascii")}
+
+
+def _inflated(text: str) -> bytes | None:
+    stream = zlib.decompressobj()
+    try:
+        out = stream.decompress(base64.b64decode(text, validate=True), UNPACKED + 1)
+    except (ValueError, zlib.error):
+        return None
+    return out if stream.eof and len(out) <= UNPACKED else None
+
+
+def _unpacked(raw: Any) -> Any:
+    """What a stored snapshot holds, deflated or not; None when it does not unpack."""
+    if not (isinstance(raw, dict) and isinstance(raw.get("deflated"), str)):
+        return raw
+    data = _inflated(raw["deflated"])
+    try:
+        return None if data is None else json.loads(data.decode("utf-8"))
+    except ValueError:
+        return None
+
+
 def read_snapshot(session: Session, snapshot: str) -> dict[str, Any]:
     """A snapshot's capture, when it reads whole."""
-    found, raw = session.records.read(_key(snapshot))
+    found, stored = session.records.read(_key(snapshot))
     if not found:
         raise Refused("unknown-snapshot", id=snapshot)
+    raw = _unpacked(stored)
     if not _is_capture(raw):
         raise Refused("corrupt", id=snapshot)
     try:
@@ -63,7 +94,7 @@ def _keep(
     session: Session, kind: str, captured: dict[str, Any], index: list[dict[str, Any]], counts: Any
 ) -> dict[str, Any]:
     snapshot = session.random(8).hex()
-    session.records.write(_key(snapshot), captured)
+    session.records.write(_key(snapshot), _packed(captured))
     read_snapshot(session, snapshot)
     info = {
         "id": snapshot,

@@ -1,6 +1,9 @@
+import base64
+import json
 import os
 import tempfile
 import unittest
+import zlib
 
 from shelveslabs_data import DataMethods, Dataset
 
@@ -8,6 +11,18 @@ from .catalog import CATALOG, counting_random
 from .shared import FIXTURES, fixture_json
 
 FILES = sorted(path.stem for path in (FIXTURES / "operations").glob("*.json"))
+
+
+def held(key, value):
+    """The deflated bytes depend on the platform's zlib, so a stored snapshot compares by its
+    capture; one that does not unpack, as it is."""
+    deflated = value.get("deflated") if isinstance(value, dict) else None
+    if not key.startswith("_snapshot:") or not isinstance(deflated, str):
+        return value
+    try:
+        return json.loads(zlib.decompress(base64.b64decode(deflated, validate=True)))
+    except (ValueError, zlib.error):
+        return value
 
 
 class Operations(unittest.TestCase):
@@ -24,7 +39,10 @@ class Operations(unittest.TestCase):
                     got = getattr(methods, step["method"])(folder=folder, **step["args"])
                     self.assertEqual(got, step["answer"])
             keys = methods.data_list(folder=folder)["keys"]
-            after = {key: methods.data_read(folder=folder, key=key).get("value") for key in keys}
+            after = {
+                key: held(key, methods.data_read(folder=folder, key=key).get("value"))
+                for key in keys
+            }
             self.assertEqual(after, case["after"])
 
     def test_runs_every_operation_as_the_renderer_does(self):
@@ -50,3 +68,25 @@ class Rules(unittest.TestCase):
                 folder=root, datasets=[{"id": "notes", "version": 1}], now=0
             )
             self.assertEqual(answer, {"ok": False, "code": "unavailable", "params": {}})
+
+
+class Snapshots(unittest.TestCase):
+    def test_keeps_a_snapshot_deflated_and_smaller_than_its_capture(self):
+        with tempfile.TemporaryDirectory() as root:
+            methods = DataMethods([root], CATALOG, counting_random())
+            context = {
+                "folder": root,
+                "product": "app",
+                "now": 1,
+                "datasets": [{"id": "notes", "version": 1}],
+            }
+            for n in range(50):
+                value = {"version": 1, "revision": 1, "updatedAt": 0, "value": {"text": "a" * 200}}
+                methods.data_write(folder=root, key=f"notes:u1:{n}", value=value)
+            info = methods.data_snapshot(kind="manual", **context)["snapshot"]["taken"]
+            key = f"_snapshot:{info['id']}"
+            stored = methods.data_read(folder=root, key=key)["value"]
+            self.assertEqual(list(stored), ["deflated"])
+            self.assertLess(methods.data_measure(folder=root)["sizes"][key], info["size"] / 10)
+            read = methods.data_snapshot_read(id=info["id"], **context)
+            self.assertEqual(held(key, stored), read["capture"])

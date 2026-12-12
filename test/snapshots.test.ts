@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryStore, type SnapshotKind, type SnapshotTaken, type Store } from "../src/index";
 import { faultyStore } from "../src/testing/index";
-import { DAY, opened, settings, unwrap } from "./helpers";
+import { DAY, heldIn, opened, settings, unwrap } from "./helpers";
 
 const taken = (outcome: SnapshotTaken) => {
   if (!("taken" in outcome)) throw new Error(`skipped: ${outcome.skipped}`);
@@ -121,5 +121,66 @@ describe("a snapshot", () => {
     expect(unwrap(await data.snapshots.list())).toEqual([]);
     expect(await data.snapshots.remove(one.id)).toMatchObject({ code: "unknown-snapshot" });
     expect(await data.restore(one.id)).toMatchObject({ code: "unknown-snapshot" });
+  });
+});
+
+describe("a stored snapshot", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const keptWith = async (theme: string) => {
+    const { data, store } = await opened();
+    await data.writeDocument(settings, { theme });
+    const info = taken(unwrap(await data.snapshots.create("manual")));
+    await data.writeDocument(settings, { theme: "changed" });
+    return { data, store, info, key: `_snapshot:${info.id}` };
+  };
+
+  const theme = async (data: Awaited<ReturnType<typeof opened>>["data"]) =>
+    unwrap(await data.readDocument(settings))?.value.theme;
+
+  it("is kept deflated, smaller than the capture it holds, and restores", async () => {
+    const { data, store, info, key } = await keptWith("dark ".repeat(2000));
+    const stored = unwrap(await store.read(key));
+    expect(stored).toEqual({ deflated: expect.stringMatching(/^[A-Za-z0-9+/]+=*$/) });
+    expect(unwrap(await store.measure())[key]).toBeLessThan(info.size / 10);
+    expect((await heldIn(store, info.id)).manifest.watermark).toBe(info.watermark);
+    unwrap(await data.restore(info.id));
+    expect(await theme(data)).toBe("dark ".repeat(2000));
+  });
+
+  it("reads and restores one kept plain, as earlier versions kept it", async () => {
+    const { data, store, info, key } = await keptWith("plain");
+    unwrap(await store.write(key, await heldIn(store, info.id)));
+    expect(unwrap(await data.snapshots.list())).toEqual([info]);
+    unwrap(await data.restore(info.id));
+    expect(await theme(data)).toBe("plain");
+  });
+
+  it("is corrupt when it does not unpack", async () => {
+    const { data, store, info, key } = await keptWith("dark");
+    const { deflated } = unwrap(await store.read(key)) as { deflated: string };
+    for (const broken of ["not base64!", deflated.substring(0, deflated.length / 2), btoa("{}")]) {
+      unwrap(await store.write(key, { deflated: broken }));
+      expect(await data.restore(info.id)).toMatchObject({ ok: false, code: "corrupt" });
+    }
+    expect(await theme(data)).toBe("changed");
+  });
+
+  it("is kept plain where the platform has no compression stream", async () => {
+    vi.stubGlobal("CompressionStream", undefined);
+    const { data, store, info, key } = await keptWith("dark");
+    expect(unwrap(await store.read(key))).toMatchObject({
+      manifest: { watermark: info.watermark },
+    });
+    unwrap(await data.restore(info.id));
+    expect(await theme(data)).toBe("dark");
+  });
+
+  it("is corrupt where the platform cannot unpack it", async () => {
+    const { data, info } = await keptWith("dark");
+    vi.stubGlobal("DecompressionStream", undefined);
+    expect(await data.restore(info.id)).toMatchObject({ ok: false, code: "corrupt" });
   });
 });

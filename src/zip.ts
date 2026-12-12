@@ -1,5 +1,6 @@
 // A ZIP file of stored entries, and a reader that takes stored and deflated entries within limits.
 // Everything read is untrusted: names, sizes and attributes are checked before any byte is used.
+import { concat, inflate } from "./deflate";
 import { type Failure, fail, type Outcome, succeed } from "./errors";
 import { utf8 } from "./text";
 
@@ -16,20 +17,7 @@ export interface Limits {
 
 export const LIMITS: Limits = { file: 16 << 20, unpacked: 64 << 20, entries: 1000, ratio: 100 };
 
-interface ChunkReader {
-  read(): Promise<{ done: boolean; value?: Uint8Array }>;
-  cancel(): Promise<void>;
-}
-
 interface Platform {
-  DecompressionStream: new (
-    format: string,
-  ) => {
-    readonly writable: {
-      getWriter(): { write(chunk: Uint8Array): Promise<void>; close(): Promise<void> };
-    };
-    readonly readable: { getReader(): ChunkReader };
-  };
   TextDecoder: new (
     label: string,
     options: { fatal: boolean },
@@ -66,16 +54,6 @@ const le = (value: number, size: 2 | 4): number[] =>
 // Names in UTF-8, every entry stored, and a fixed time, so one capture always gives the same bytes.
 const UTF8_NAMES = 0x0800;
 const DOS_DATE = 0x21;
-
-function concat(parts: readonly Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
-}
 
 const common = (name: Uint8Array, data: Uint8Array) => [
   ...le(20, 2),
@@ -191,31 +169,6 @@ function checked(found: readonly Member[], limits: Limits): Failure | undefined 
   return found.map((member) => refused(member, limits)).find(Boolean);
 }
 
-async function drain(reader: ChunkReader, cap: number): Promise<Outcome<Uint8Array>> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    const value = chunk.value ?? new Uint8Array();
-    size += value.length;
-    if (size > cap) return reader.cancel().then(() => fail("too-large", { size }));
-    chunks.push(value);
-  }
-  return succeed(concat(chunks));
-}
-
-async function inflate(data: Uint8Array, cap: number): Promise<Outcome<Uint8Array>> {
-  const stream = new platform.DecompressionStream("deflate-raw");
-  const writer = stream.writable.getWriter();
-  // The reader may stop before the writer is done; those rejections say nothing new.
-  writer.write(data).catch(() => undefined);
-  writer.close().catch(() => undefined);
-  try {
-    return await drain(stream.readable.getReader(), cap);
-  } catch {
-    return fail("bad-entry", { reason: "deflate" });
-  }
-}
-
 async function contents(
   view: DataView,
   bytes: Uint8Array,
@@ -227,7 +180,7 @@ async function contents(
   }
   const start = at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
   const data = bytes.subarray(start, start + member.packed);
-  if (member.method === 8) return inflate(data, member.size);
+  if (member.method === 8) return inflate(data, member.size, "deflate-raw");
   const whole = member.method === 0 && data.length === member.size;
   return whole ? succeed(data) : fail("bad-entry", { path: member.path });
 }
