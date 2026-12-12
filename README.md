@@ -63,8 +63,9 @@ zone, with the platform's zone data.
 ## Snapshots and backup files
 
 `data.snapshots` keeps restore points in the store: the five newest automatic ones and every one
-the user takes by hand. Import, restore, reset and stored migrations take one first, and stop when
-it cannot be taken unless the user chose to go on without it.
+the user takes by hand, each deflated where the platform has compression streams; one kept plain
+still reads. Import, restore, reset and stored migrations take one first, and stop when it cannot
+be taken unless the user chose to go on without it.
 
 `data.exportBackup` writes the essential datasets as a ZIP archive or as one JSON text, and answers
 only after the file reads back and verifies. `data.previewImport` shows what an import would add,

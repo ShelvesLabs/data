@@ -1,4 +1,12 @@
-import { type DataOptions, type Dataset, memoryStore, openData, type Store } from "../src/index";
+import { inflateSync } from "node:zlib";
+import {
+  type Capture,
+  type DataOptions,
+  type Dataset,
+  memoryStore,
+  openData,
+  type Store,
+} from "../src/index";
 import { manualClock, memoryKeyValue } from "../src/testing/index";
 
 export interface Settings {
@@ -59,6 +67,12 @@ export async function contents(store: Store) {
   const keys = unwrap(await store.list());
   const values = await Promise.all(keys.map(async (key) => [key, unwrap(await store.read(key))]));
   return Object.fromEntries(values);
+}
+
+/** The capture a stored snapshot holds, unpacked here rather than by the library. */
+export async function heldIn(store: Store, id: string): Promise<Capture> {
+  const { deflated } = unwrap(await store.read(`_snapshot:${id}`)) as { deflated: string };
+  return JSON.parse(inflateSync(Buffer.from(deflated, "base64")).toString("utf8")) as Capture;
 }
 
 export const documentsOf = async (store: Store) =>
