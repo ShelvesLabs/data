@@ -41,7 +41,7 @@ async function transferSteps(data: Awaited<ReturnType<typeof openData>>["data"])
   const first = listed.ok ? (listed.value.at(-1)?.id ?? "") : "";
   return [
     file,
-    await data.inspectBackup(file.value),
+    await data.previewImport(file.value),
     await data.backupDocuments(file.value, notes),
     await data.snapshots.documents(first, notes),
     await data.importBackup(file.value, { mode: "replace" }),

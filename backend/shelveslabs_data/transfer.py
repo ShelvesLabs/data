@@ -148,7 +148,7 @@ def _bring_in(
     return _report_of(plan)
 
 
-def inspect_capture(
+def preview_capture(
     session: Session, capture: dict[str, Any], options: dict[str, Any]
 ) -> dict[str, Any]:
     """What importing a verified capture would do, with the current state untouched."""

@@ -46,7 +46,7 @@ describe("an import", () => {
     const file = await fileWithout(false);
     const { data, store } = await atHome();
     const before = await contents(store);
-    const preview = unwrap(await data.inspectBackup(file, { mode: "replace" }));
+    const preview = unwrap(await data.previewImport(file, { mode: "replace" }));
     expect(preview).toEqual({
       createdAt: "1970-01-01T00:00:00.000Z",
       product: "app",
@@ -96,7 +96,7 @@ describe("an import", () => {
     expect(await valueAt(store, `played:${home}:p`)).toEqual({ text: "home play" });
     const { data: bare } = await openData({ product: "app", store: memoryStore() });
     bare.registerDataset(settings);
-    const preview = unwrap(await bare.inspectBackup(file));
+    const preview = unwrap(await bare.previewImport(file));
     expect(preview.unknown).toEqual(["notes", "played"]);
     expect(unwrap(await bare.importBackup(file)).refused).toEqual({
       settings: 0,

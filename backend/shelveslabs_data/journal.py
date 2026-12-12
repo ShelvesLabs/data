@@ -1,6 +1,7 @@
 """A commit over a folder of records: stage every value, record the journal, apply, then clear both.
 Staged values are written before the journal, so a journal on disk always names a complete set; the
-checksums catch a staged value that changed after it was written. The keys and the journal's shape
+checksums catch a staged value that changed after it was written. The journal also keeps what each
+key held, so such a commit is undone instead of left half applied. The keys and the journal's shape
 are the ones the TypeScript side uses over a store without its own commit."""
 
 from typing import Any
@@ -19,11 +20,23 @@ def _change(raw: Any) -> tuple[str, bool, Any]:
     return raw["key"], "value" in raw, raw.get("value")
 
 
-def _entry(at: int, change: tuple[str, bool, Any]) -> dict[str, str]:
+def _before(records: Records, key: str) -> dict[str, Any]:
+    try:
+        found, value = records.read(key)
+    except Refused as refusal:
+        # A value that no longer reads can still be written over; undoing the commit removes it.
+        if refusal.code == "corrupt":
+            return {}
+        raise
+    return {"value": value} if found else {}
+
+
+def _entry(records: Records, at: int, change: tuple[str, bool, Any]) -> dict[str, Any]:
     key, writes, value = change
+    before = _before(records, key)
     if not writes:
-        return {"key": key}
-    return {"key": key, "staged": f"{STAGED}{at}", "sum": sha256(compact(value))}
+        return {"key": key, "before": before}
+    return {"key": key, "staged": f"{STAGED}{at}", "sum": sha256(compact(value)), "before": before}
 
 
 def _apply(records: Records, changes: list[tuple[str, bool, Any]]) -> None:
@@ -43,11 +56,11 @@ def _clear_staged(records: Records) -> None:
 def commit(records: Records, raw_changes: Any) -> None:
     """Applies the changes whole or not at all; a cut after the journal is finished by `recover`."""
     changes = [_change(raw) for raw in raw_changes or []]
+    entries = [_entry(records, at, change) for at, change in enumerate(changes)]
     try:
         for at, (_, writes, value) in enumerate(changes):
             if writes:
                 records.write(f"{STAGED}{at}", value)
-        entries = [_entry(at, change) for at, change in enumerate(changes)]
         records.write(JOURNAL, {"step": "apply", "entries": entries})
     except Exception:
         _clear_staged(records)
@@ -68,25 +81,41 @@ def _staged(records: Records, entry: dict[str, Any]) -> tuple[str, bool, Any] | 
     return (entry["key"], True, value) if intact else None
 
 
+def _is_entry(entry: Any) -> bool:
+    # `before` is optional, so a journal without it still reads; its commit then rolls back
+    # without undoing.
+    return (
+        isinstance(entry, dict)
+        and isinstance(entry.get("key"), str)
+        and isinstance(entry.get("before", {}), dict)
+    )
+
+
 def _entries(journal: Any) -> list[dict[str, Any]] | None:
     entries = journal.get("entries") if isinstance(journal, dict) else None
     if not isinstance(entries, list):
         return None
-    valid = all(isinstance(entry, dict) and isinstance(entry.get("key"), str) for entry in entries)
-    return entries if valid else None
+    return entries if all(_is_entry(entry) for entry in entries) else None
+
+
+def _undo(entries: list[dict[str, Any]]) -> list[tuple[str, bool, Any]]:
+    """Every key back to what it held, whether or not the cut commit reached it."""
+    befores = [(entry["key"], entry["before"]) for entry in entries if "before" in entry]
+    return [(key, "value" in before, before.get("value")) for key, before in befores]
 
 
 def _replay(records: Records, entries: list[dict[str, Any]]) -> str:
     changes = [_staged(records, entry) for entry in entries]
     if any(change is None for change in changes):
+        _apply(records, _undo(entries))
         return "rolled-back"
     _apply(records, [change for change in changes if change is not None])
     return "finished"
 
 
 def recover(records: Records) -> str:
-    """Finishes a commit cut after its journal when every staged value is intact, and rolls it back
-    otherwise: `none`, `finished` or `rolled-back`."""
+    """Finishes a commit cut after its journal when every staged value is intact, and otherwise rolls
+    it back, writing each key's earlier value again: `none`, `finished` or `rolled-back`."""
     try:
         found, journal = records.read(JOURNAL)
     except Refused:

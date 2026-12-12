@@ -96,7 +96,7 @@ const RUNS: Record<string, [string, Run]> = {
   data_snapshot_read: ["capture", (ctx, args) => ops.readSnapshot(ctx, args.id as string)],
   data_import_plan: [
     "preview",
-    (ctx, args) => ops.inspect(ctx, args.capture as never, options(args)),
+    (ctx, args) => ops.preview(ctx, args.capture as never, options(args)),
   ],
   data_import: ["report", (ctx, args) => ops.import(ctx, args.capture as never, options(args))],
   data_restore: ["report", (ctx, args) => ops.restore(ctx, args.id as string, options(args))],

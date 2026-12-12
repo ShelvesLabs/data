@@ -17,7 +17,7 @@ import {
 import { type RecoveryReport, recoverAtStart } from "./startup";
 import {
   importCapture,
-  inspectCapture,
+  previewCapture,
   type Preview,
   type ResetOptions,
   resetData,
@@ -39,7 +39,7 @@ export interface Operations {
   snapshots(ctx: Context): Promise<Outcome<SnapshotInfo[]>>;
   removeSnapshot(ctx: Context, id: string): Promise<Outcome>;
   readSnapshot(ctx: Context, id: string): Promise<Outcome<Capture>>;
-  inspect(ctx: Context, capture: Capture, options?: TransferOptions): Promise<Outcome<Preview>>;
+  preview(ctx: Context, capture: Capture, options?: TransferOptions): Promise<Outcome<Preview>>;
   import(
     ctx: Context,
     capture: Capture,
@@ -56,7 +56,7 @@ export const localOperations: Operations = {
   snapshots: snapshotIndex,
   removeSnapshot,
   readSnapshot,
-  inspect: inspectCapture,
+  preview: previewCapture,
   import: importCapture,
   restore: restoreSnapshot,
   reset: resetData,
@@ -113,7 +113,7 @@ export function remoteOperations(ask: Ask): Operations {
       return removed.ok ? succeed(undefined) : removed;
     },
     readSnapshot: (ctx, id) => answered<Capture>(ask, "capture")(ctx, "data_snapshot_read", { id }),
-    inspect: (ctx, capture, options = {}) =>
+    preview: (ctx, capture, options = {}) =>
       answered<Preview>(ask, "preview")(ctx, "data_import_plan", { capture, options }),
     import: (ctx, capture, options = {}) => report(ctx, "data_import", { capture, options }),
     restore: (ctx, id, options = {}) => report(ctx, "data_restore", { id, options }),

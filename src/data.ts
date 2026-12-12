@@ -117,7 +117,7 @@ export interface Data {
   /** A full capture as a backup file, answered only after it reads back and verifies. */
   exportBackup(options: ExportOptions): Promise<Outcome<Uint8Array | string>>;
   /** What importing a file would do, with the current state untouched. */
-  inspectBackup(file: BackupSource, options?: ImportOptions): Promise<Outcome<Preview>>;
+  previewImport(file: BackupSource, options?: ImportOptions): Promise<Outcome<Preview>>;
   /** A file's documents of a dataset, as a read gives them, with the store untouched. */
   backupDocuments<T>(
     file: BackupSource,
@@ -336,8 +336,8 @@ function recovery(
     },
     exportBackup: (options: ExportOptions) =>
       flushed(() => queued(() => exported(ctx, ops, options))),
-    inspectBackup: (file: BackupSource, options: ImportOptions = {}) =>
-      queued(() => opened(ctx, file, options, (read) => ops.inspect(ctx, read, options))),
+    previewImport: (file: BackupSource, options: ImportOptions = {}) =>
+      queued(() => opened(ctx, file, options, (read) => ops.preview(ctx, read, options))),
     backupDocuments: async <T>(file: BackupSource, dataset: Dataset<T>, options = {}) => {
       const known = ctx.registry.get(dataset);
       const read = await openedBackup(ctx, file, options);
