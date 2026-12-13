@@ -7,7 +7,9 @@ export type Period = string;
 
 /** From the first day, inclusive, to the last, exclusive, both `YYYY-MM-DD`. */
 export interface Range {
+  /** The first day, included. */
   readonly from: string;
+  /** The day after the last. */
   readonly to: string;
 }
 

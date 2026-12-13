@@ -9,6 +9,7 @@ import type { Change, Store } from "./store";
 export interface MigrationReport {
   /** The store keys rewritten to the dataset's version. */
   readonly rewritten: readonly string[];
+  /** The store keys left as they were because they do not read. */
   readonly unreadable: readonly string[];
 }
 

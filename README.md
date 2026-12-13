@@ -11,8 +11,10 @@ It knows no product: each plugin owns its schemas, its merge rules and what is e
 ## Install
 
 ```bash
-pnpm add @shelveslabs/data
+pnpm add @shelveslabs/data@next
 ```
+
+The first releases are betas, published under the `next` tag.
 
 No runtime dependencies; ESM and CJS builds, each with its type declarations.
 

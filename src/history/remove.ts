@@ -11,6 +11,7 @@ export interface RemoveOptions {
   readonly account?: string;
   /** Every period when left out. */
   readonly range?: Range;
+  /** The clock that says what now is; the system's when left out. */
   readonly clock?: Clock;
 }
 
@@ -102,14 +103,17 @@ export async function removeHistory(
 
 /** One segment of a file to merge, where it goes. */
 export interface IncomingSegment {
+  /** The account the segment belongs to. */
   readonly account: string;
   /** The segment's id: its month `YYYY-MM` or year `YYYY`. */
   readonly id: string;
+  /** The segment's records, coverage and tombstones. */
   readonly segment: Segment;
 }
 
 /** Whether a merge brings back what the user removed. */
 export interface MergeOptions {
+  /** True to bring back what a tombstone covers. */
   readonly revive?: boolean;
 }
 

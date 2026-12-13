@@ -12,7 +12,9 @@ export type Durability = "essential" | "cache" | "secret" | "transient";
 
 /** How a dataset's stored value and an incoming one become one, for a merge or a replace. */
 export interface Reconcile<T> {
+  /** The value both sides leave when an import merges them. */
   merge(current: T | undefined, incoming: T): T;
+  /** The value an import leaves when it replaces the stored one. */
   replace(current: T | undefined, incoming: T): T;
 }
 
@@ -22,12 +24,15 @@ export interface Dataset<T = unknown> {
   readonly id: string;
   /** The schema version the consumer writes, a whole number from 1. */
   readonly version: number;
+  /** Whose values the dataset holds. */
   readonly scope: Scope;
+  /** What the dataset is to the user, which decides whether a capture takes it. */
   readonly durability: Durability;
   /** Whether a value, already migrated to {@link Dataset.version}, is one the consumer reads. */
   validate(value: unknown): value is T;
   /** The step from each older version to the next, keyed by the version it starts from. */
   readonly migrations?: Readonly<Record<number, (value: unknown) => unknown>>;
+  /** How a stored value and an incoming one become one. */
   readonly reconcile: Reconcile<T>;
   /** The most bytes the dataset may hold. */
   readonly quota?: number;

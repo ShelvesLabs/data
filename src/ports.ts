@@ -7,10 +7,13 @@ export type StoreKind = "persistent" | "memory";
  * `unavailable`.
  */
 export interface KeyValuePort {
+  /** Whether the values outlive the process. */
   readonly kind: StoreKind;
   /** The value under the key, or `undefined` when there is none. */
   read(key: string): unknown;
+  /** Stores a value under the key. */
   write(key: string, value: unknown): void | Promise<void>;
+  /** Removes the key. */
   remove(key: string): void | Promise<void>;
   /**
    * Every key the port holds, when it can list them. A store over a port that lists keeps no list

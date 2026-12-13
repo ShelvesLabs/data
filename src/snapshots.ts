@@ -20,9 +20,13 @@ export type SnapshotKind =
 
 /** A snapshot as the list shows it. */
 export interface SnapshotInfo {
+  /** The snapshot's id. */
   readonly id: string;
+  /** Why it was taken. */
   readonly kind: SnapshotKind;
+  /** When it was taken, in milliseconds since the epoch. */
   readonly createdAt: number;
+  /** The commit count it was read at. */
   readonly watermark: number;
   /** Bytes of the capture it holds; the store keeps it deflated where the platform can. */
   readonly size: number;

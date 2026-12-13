@@ -11,6 +11,7 @@ import { canonical } from "./text";
 
 /** A snapshot that can bring back what did not read, and what may be lost since it was taken. */
 export interface RecoveryOffer {
+  /** The snapshot that carries the unreadable datasets. */
   readonly snapshot: SnapshotInfo;
   /** The unreadable datasets it carries. */
   readonly datasets: readonly string[];
@@ -24,6 +25,8 @@ export interface RecoveryReport {
   readonly unreadable: readonly string[];
   /** Copies set aside in this run. */
   readonly quarantined: number;
+  /** The newest snapshot that can bring back what did not read; none when no valid one carries
+   *  it. */
   readonly offer?: RecoveryOffer;
   /** Unreadable datasets no valid point carries: the consumer goes on without them. */
   readonly degraded: readonly string[];

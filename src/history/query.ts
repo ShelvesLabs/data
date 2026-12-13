@@ -18,7 +18,9 @@ import { type HistoryDataset, readSegments } from "./segments";
 export interface RangeQuery {
   /** `unassigned` when left out. */
   readonly account?: string;
+  /** The days to answer for. */
   readonly range: Range;
+  /** The ids of the metrics to answer for. */
   readonly metrics: readonly string[];
   /** Only these entities; every one found when left out. */
   readonly entities?: readonly string[];
@@ -29,10 +31,15 @@ export type Status = "known" | "partial" | "unknown";
 
 /** One metric's value for one entity over the range: none when no record falls in it. */
 export interface HistoryResult {
+  /** The metric's id. */
   readonly metric: string;
+  /** The entity, for a metric kept per entity. */
   readonly entity?: string;
+  /** The metric's value over the range, with the kind's join applied. */
   readonly value?: Value;
+  /** The spans of the range that some origin was collecting. */
   readonly covered: readonly Range[];
+  /** Whether the covered spans fill the range. */
   readonly status: Status;
 }
 

@@ -9,13 +9,17 @@ export type CaptureScope = "all" | { readonly account: string };
 
 /** What the manifest says of one dataset's entry. */
 export interface ManifestEntry {
+  /** The dataset's id. */
   readonly id: string;
   /** The schema version the consumer writes the dataset at. */
   readonly version: number;
+  /** Where the entry sits in the file. */
   readonly path: string;
   /** Bytes of the entry's UTF-8 text. */
   readonly size: number;
+  /** The SHA-256 of the entry's text, in hex. */
   readonly sha256: string;
+  /** How many records the entry holds. */
   readonly records: number;
   /** The first and last period the entry covers, when it has periods. */
   readonly period?: { readonly from: string; readonly to: string };
@@ -23,22 +27,29 @@ export interface ManifestEntry {
 
 /** The first file of a backup: what it holds and where it comes from. */
 export interface Manifest {
+  /** Names the file as a backup of this library. */
   readonly format: "shelveslabs-backup";
+  /** The version of the backup format. */
   readonly formatVersion: 1;
+  /** The id of the product that made the backup. */
   readonly product: string;
   /** A UTC instant, as ISO 8601 text. */
   readonly createdAt: string;
+  /** Whose data the backup holds. */
   readonly scope: CaptureScope;
   /** `true`, or the ids of the essential datasets a partial capture is missing. */
   readonly complete: true | readonly string[];
   /** The commit count the capture was read at. */
   readonly watermark: number;
+  /** One entry per dataset the backup carries. */
   readonly datasets: readonly ManifestEntry[];
 }
 
 /** A consistent read of a consumer's datasets: the manifest and each entry's text by path. */
 export interface Capture {
+  /** The manifest of the capture. */
   readonly manifest: Manifest;
+  /** The text of each entry, by its path in the manifest. */
   readonly entries: Readonly<Record<string, string>>;
 }
 

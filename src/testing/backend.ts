@@ -12,6 +12,7 @@ import { type MemoryOperations, memoryOperations } from "./operations";
  * recovery and history run over the datasets it was given.
  */
 export interface MemoryBackend {
+  /** Calls a backend method, as the client of `./backend` does. */
   readonly call: BackendCall;
   /** Changes one character of a stored file, so its checksum no longer matches. */
   damage(folder: string, key: string): void;

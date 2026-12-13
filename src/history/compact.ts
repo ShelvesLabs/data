@@ -19,6 +19,7 @@ import { accountsOf, type HistoryDataset, mergedCoverage, readSegments } from ".
 export interface CompactOptions {
   /** Every account when left out. */
   readonly account?: string;
+  /** The clock that says what now is; the system's when left out. */
   readonly clock?: Clock;
 }
 

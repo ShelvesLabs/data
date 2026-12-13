@@ -16,6 +16,7 @@ export const PROTOCOL = 1;
 
 /** A backup file in a folder the consumer's host gave. */
 export interface BackupFile {
+  /** The folder, as the consumer's host named it. */
   readonly folder: string;
   /** A plain file name ending in `.slvault`. */
   readonly name: string;
@@ -23,6 +24,7 @@ export interface BackupFile {
 
 /** Which files a read takes. */
 export interface BackupAccept {
+  /** The products whose files are read. */
   readonly products: readonly string[];
   /** Every scope when left out. */
   readonly scope?: CaptureScope;
