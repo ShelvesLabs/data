@@ -1,7 +1,7 @@
 {
   "name": "@shelveslabs/data",
   "version": "0.0.0",
-  "description": "Local data for plugins: stores over a key-value port or files, datasets with a scope and a durability, versioned documents and collections, journaled transactions, migrations and quotas.",
+  "description": "Local data for plugins: stores over a key-value port or files, datasets with a scope and a durability, versioned documents and collections, journaled transactions, migrations, quotas and a bounded cache of remote images.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -15,6 +15,16 @@
       "require": {
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
+      }
+    },
+    "./art": {
+      "import": {
+        "types": "./dist/art.d.ts",
+        "default": "./dist/art.js"
+      },
+      "require": {
+        "types": "./dist/art.d.cts",
+        "default": "./dist/art.cjs"
       }
     },
     "./backend": {
@@ -67,7 +77,7 @@
     "format:check": "biome format",
     "test": "vitest run --project unit",
     "test:coverage": "vitest run --project unit --coverage",
-    "check:pack": "publint && attw --pack . --profile node16 --entrypoints . ./backend ./history ./testing && vitest run --project package",
+    "check:pack": "publint && attw --pack . --profile node16 --entrypoints . ./art ./backend ./history ./testing && node scripts/check-size.mjs && vitest run --project package",
     "test:backend": "node scripts/test-backend.mjs",
     "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run test:coverage && pnpm run test:backend",
     "version": "node scripts/backend-version.mjs"
@@ -77,7 +87,8 @@
     "datasets",
     "transactions",
     "migrations",
-    "backup"
+    "backup",
+    "image-cache"
   ],
   "author": "Jonathan Santos",
   "license": "MIT",

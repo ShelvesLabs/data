@@ -11,6 +11,7 @@ const folder = mkdtempSync(join(tmpdir(), "data-packed-"));
 const installed = join(folder, "node_modules", "@shelveslabs", "data");
 const ENTRIES = {
   "@shelveslabs/data": "index",
+  "@shelveslabs/data/art": "art",
   "@shelveslabs/data/backend": "backend",
   "@shelveslabs/data/history": "history",
   "@shelveslabs/data/testing": "testing",
@@ -84,9 +85,10 @@ describe("the packed package", () => {
     const required = JSON.parse(node(["--input-type=commonjs", "-e", names("require(e)")]));
     expect(required).toEqual(imported);
     expect(imported[0]).toContain("openData");
-    expect(imported[1]).toContain("openBackend");
-    expect(imported[2]).toContain("queryRange");
-    expect(imported[3]).toContain("faultyStore");
+    expect(imported[1]).toEqual(["ART_LIMITS", "openArt", "systemArtPorts"]);
+    expect(imported[2]).toContain("openBackend");
+    expect(imported[3]).toContain("queryRange");
+    expect(imported[4]).toContain("memoryArtPorts");
     const deep = `require.resolve("@shelveslabs/data/dist/index.js")`;
     expect(() => node(["--input-type=commonjs", "-e", deep])).toThrow();
   });
@@ -103,7 +105,9 @@ describe("the packed package", () => {
       "capturedDatasets",
       "openData",
     ]);
-  });
+    const art = exported(join(installed, "dist", "art.d.ts"));
+    expect(art.filter((e) => e.example).map((e) => e.name)).toEqual(["openArt"]);
+  }, 30_000);
 
   it("runs the readme's example", () => {
     writeFileSync(join(folder, "readme.mts"), readmeExample());
@@ -123,6 +127,23 @@ describe("the packed package", () => {
     expect(JSON.parse(node(["--input-type=module", "-e", run]))).toEqual([
       { ok: true, value: "none" },
       { ok: true, value: { value: "hi", revision: 1, updatedAt: 5, version: 1, newer: false } },
+    ]);
+  });
+
+  it("keeps an image with the art entry and the testing ports alone", () => {
+    const run = `
+      import { openArt } from "@shelveslabs/data/art";
+      import { memoryArtPorts } from "@shelveslabs/data/testing";
+      const ports = memoryArtPorts();
+      ports.serve("https://images.example.com/a.jpg", 10);
+      const art = openArt({ origins: ["https://images.example.com"], ports });
+      const shown = await art.ask("https://images.example.com/a.jpg");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      console.log(JSON.stringify([shown, ports.kept("data-art-1"), (await art.measure()).value]));`;
+    expect(JSON.parse(node(["--input-type=module", "-e", run]))).toEqual([
+      "blob:art/1",
+      ["https://images.example.com/a.jpg"],
+      { held: 1, heldBytes: 10, kept: 1, keptBytes: 10 },
     ]);
   });
 
