@@ -94,12 +94,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shelveslabs/data.git"
+    "url": "git+https://github.com/ShelvesLabs/data.git"
   },
   "bugs": {
-    "url": "https://github.com/shelveslabs/data/issues"
+    "url": "https://github.com/ShelvesLabs/data/issues"
   },
-  "homepage": "https://github.com/shelveslabs/data#readme",
+  "homepage": "https://github.com/ShelvesLabs/data#readme",
   "publishConfig": {
     "access": "public",
     "provenance": true
