@@ -48,8 +48,15 @@ const NAMES = new Set([
 
 const digest = (word: string) => createHash("sha256").update(word.toLowerCase()).digest("hex");
 
+// The repository's address keeps the organization's capitals, or npm refuses the provenance.
+const ownAddress = /github\.com\/shelveslabs\//gi;
+
 const named = (path: string) =>
-  (text(path).match(/[A-Za-z]+/g) ?? [])
+  (
+    text(path)
+      .replace(ownAddress, "")
+      .match(/[A-Za-z]+/g) ?? []
+  )
     .flatMap((word) => word.split(/(?<=[a-z])(?=[A-Z])/))
     .filter((word) => NAMES.has(digest(word)));
 
