@@ -5,5 +5,3 @@ minimumReleaseAgeExclude:
   - "@shelveslabs/*"
   - "@open-gaming-tools/*"
   - "@santojon/*"
-  - "@deck-shelves/*"
-  - "@shelveshub/*"
