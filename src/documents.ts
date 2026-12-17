@@ -4,6 +4,7 @@ import { isSegment } from "./keys";
 
 /** Where a document sits in its dataset: the account, for an account dataset, and the id in a collection. */
 export interface Place {
+  /** The account, for an account dataset; left out for any other. */
   readonly account?: string;
   /** The document's id in a collection: 1 to 64 letters, digits, `.`, `-` or `_`. */
   readonly id?: string;
@@ -11,7 +12,9 @@ export interface Place {
 
 /** A document as a read gives it, migrated to the dataset's version. */
 export interface Document<T> {
+  /** The migrated, validated value. */
   readonly value: T;
+  /** Rises at each write. */
   readonly revision: number;
   /** When it was last written, by the consumer's clock. */
   readonly updatedAt: number;
@@ -27,10 +30,13 @@ export interface Document<T> {
  * unwraps this shape.
  */
 export interface StoredRecord {
+  /** The schema version the value was written at. */
   readonly version: number;
+  /** Rises by one at each write. */
   readonly revision: number;
   /** When it was written, by the consumer's clock. */
   readonly updatedAt: number;
+  /** The value as it was written; not validated. */
   readonly value: unknown;
 }
 

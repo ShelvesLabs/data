@@ -4,7 +4,8 @@ Local data for plugins. A plugin declares each dataset it keeps, with a schema v
 a durability, and binds a store: memory, a key-value place it already has, or files through its
 backend. The library validates and migrates what it reads, writes several documents in one
 journaled transaction, keeps quotas and answers every failure with a code the plugin words in its
-own catalogs. It also keeps snapshots and reads and writes backup files.
+own catalogs. It also keeps snapshots, reads and writes backup files, and keeps remote images within
+set limits.
 
 It knows no product: each plugin owns its schemas, its merge rules and what is essential.
 
@@ -85,6 +86,28 @@ turning a gap into zero; `consolidate` and `applyRetention` fold days into month
 years; `removeHistory` leaves tombstones so `mergeHistory` and imports do not bring removed periods
 back, and two devices' records merge without counting twice.
 
+## Remote images
+
+`@shelveslabs/data/art` keeps images from the origins a plugin names. `ask` downloads an image once,
+without credentials, holds it in memory behind an object address and keeps it on disk for the next
+start; `peek` gives that address at once when the image is held. An image kept for a week is shown
+and downloaded again behind it, one kept for a month is removed, and every count and size has a
+limit (`ART_LIMITS`: 320 images and 48 MiB in memory, 1,000 images and 128 MiB on disk, 4 MiB per
+image). `warm` holds the newest kept images, for a plugin to call once it is idle; `expire` removes
+what is past the limits; `clear` and `measure` serve a cache settings page. An address outside the
+origins, a failed download or a place without the platform's objects gives the address back, so the
+caller always has something to show.
+
+```ts
+import { openArt, systemArtPorts } from "@shelveslabs/data/art";
+
+const art = openArt({ origins: ["https://images.example.com"], ports: systemArtPorts() });
+image.src = await art.ask("https://images.example.com/covers/12.jpg");
+```
+
+Stores opened with the same `name` (`data-art-1` by default) share one box on disk. The ports take
+the platform's own `fetch`, `URL`, `caches` and `Response`; `systemArtPorts` binds them.
+
 ## Python backend
 
 A plugin with a Python backend keeps its data in files, and the backend runs every operation over
@@ -121,8 +144,9 @@ if (backend.ok) {
 ```
 
 `@shelveslabs/data/testing` gives what tests need: a key-value port and a backend in memory (given
-the datasets, it runs the backend's operations too), a manual clock with a time zone, and a store
-whose writes fail when the test says so.
+the datasets, it runs the backend's operations too), a manual clock with a time zone, a store whose
+writes fail when the test says so, and art ports in memory (`memoryArtPorts`) whose downloads and
+disk fail on demand.
 
 ## Development
 
@@ -130,7 +154,7 @@ whose writes fail when the test says so.
 pnpm install
 pnpm check        # format, types, lint, tests with coverage, backend tests
 pnpm build
-pnpm check:pack   # package lint, type resolution and the packed package
+pnpm check:pack   # package lint, type resolution, entry sizes and the packed package
 ```
 
 Contributing, releases and security reports follow the organization's

@@ -7,6 +7,7 @@ import { byteLength } from "./text";
 
 /** Where to write, and the document's new revision; left out, the stored one plus one. */
 export interface WritePlace extends Place {
+  /** The document's new revision; left out, the stored one plus one. */
   readonly revision?: number;
 }
 

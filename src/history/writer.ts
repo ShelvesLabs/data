@@ -19,12 +19,17 @@ import { type HistoryDataset, mergedCoverage, segmentOf } from "./segments";
 
 /** One value to record; the period is the day of `at` unless given. */
 export interface Entry {
+  /** The metric's id. */
   readonly metric: string;
+  /** The entity the value is about, for a metric kept per entity. */
   readonly entity?: string;
+  /** How the value joins another of the same record. */
   readonly kind: Kind;
+  /** The value to join in. */
   readonly value: Value;
   /** UTC milliseconds; now when left out. */
   readonly at?: number;
+  /** A day, month or year as text. */
   readonly period?: string;
 }
 
@@ -33,12 +38,15 @@ export type Schedule = (run: () => void, delay: number) => () => void;
 
 /** What a {@link recordWriter} writes under and how often. */
 export interface WriterOptions {
+  /** The device and epoch the records are written as. */
   readonly origin: Origin;
   /** The account the records are kept for; `unassigned` when left out or when it gives none. */
   readonly account?: () => string | undefined;
   /** Milliseconds between two persists; 0 persists only on flush. */
   readonly delay?: number;
+  /** The clock that says what now is; the system's when left out. */
   readonly clock?: Clock;
+  /** Sets the timer for a delayed persist; the system's timer when left out. */
   readonly schedule?: Schedule;
 }
 

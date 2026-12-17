@@ -2,15 +2,21 @@ import { AREAS, type Area, datasetOf } from "./keys";
 
 /** The bytes a consumer's store holds, by dataset and by what the library keeps beside them. */
 export interface Measurement {
+  /** Every byte the store holds. */
   readonly total: number;
   /** Bytes per registered dataset. */
   readonly datasets: Readonly<Record<string, number>>;
+  /** The commit journal. */
   readonly journal: number;
+  /** Writes waiting to be committed. */
   readonly staging: number;
   /** Originals kept by stored migrations, and their markers. */
   readonly preserved: number;
+  /** Restore points. */
   readonly snapshots: number;
+  /** Backup files kept in the store. */
   readonly backups: number;
+  /** Copies of documents that did not read, set aside. */
   readonly quarantine: number;
   /** Bytes under keys no registered dataset claims. */
   readonly unclaimed: number;

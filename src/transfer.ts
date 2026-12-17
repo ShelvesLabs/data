@@ -22,9 +22,13 @@ export type ImportMode = "merge" | "replace";
 
 /** What an import would do to one dataset, in documents. */
 export interface DatasetPreview {
+  /** Documents the file has and this side lacks. */
   readonly adds: number;
+  /** Documents both sides hold, which the file's value replaces. */
   readonly replaces: number;
+  /** Documents both sides hold, which stay as they are. */
   readonly keeps: number;
+  /** Documents this side holds and the file lacks, which the import removes. */
   readonly removes: number;
   /** Documents of the file that do not read, or whose joined value does not validate. */
   readonly unreadable: number;
@@ -34,8 +38,11 @@ export interface DatasetPreview {
 
 /** What an import would do, by dataset, before anything changes. */
 export interface Preview {
+  /** When the file was made, as ISO 8601 text. */
   readonly createdAt: string;
+  /** The id of the product that made the file. */
   readonly product: string;
+  /** What the import would do, by dataset id. */
   readonly datasets: Readonly<Record<string, DatasetPreview>>;
   /** Datasets the file carries that are not registered here; they are left out. */
   readonly unknown: readonly string[];
@@ -43,8 +50,11 @@ export interface Preview {
 
 /** What an import or a restore did, in documents per dataset. */
 export interface TransferReport {
+  /** Documents brought in, by dataset id. */
   readonly restored: Readonly<Record<string, number>>;
+  /** Documents left out, by dataset id. */
   readonly skipped: Readonly<Record<string, number>>;
+  /** Documents refused, by dataset id. */
   readonly refused: Readonly<Record<string, number>>;
 }
 
@@ -62,7 +72,9 @@ export interface TransferOptions {
 export interface ImportOptions extends TransferOptions {
   /** Products whose files are taken; this product's when left out. */
   readonly products?: readonly string[];
+  /** Whether the scope of a file is taken; every scope when left out. */
   readonly scope?: Accept["scope"];
+  /** The most bytes a file may have; 16 MiB when left out. */
   readonly maxBytes?: number;
 }
 
@@ -353,6 +365,7 @@ export async function restoreSnapshot(
 export interface ResetOptions {
   /** Only these datasets; every registered one when left out. */
   readonly datasets?: readonly string[];
+  /** Go on when the safety snapshot cannot be taken: only after the user confirmed it. */
   readonly withoutRestorePoint?: boolean;
 }
 

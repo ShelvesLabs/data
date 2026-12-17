@@ -5,7 +5,9 @@ import { copy } from "./text";
 
 /** One write, or a removal when `value` is left out, inside a commit. */
 export interface Change {
+  /** The key written or removed. */
   readonly key: string;
+  /** The new value; left out for a removal. */
   readonly value?: unknown;
 }
 
@@ -17,12 +19,15 @@ export type Recovery = "none" | "finished" | "rolled-back";
  * gave changes nothing stored. Keys are 1 to 200 letters, digits, `.`, `-`, `_` and `:`.
  */
 export interface Store {
+  /** Whether the values outlive the process. */
   readonly kind: StoreKind;
   /** Whether the last write went through. */
   writable(): boolean;
   /** The value under the key, or `undefined` when there is none. */
   read(key: string): Promise<Outcome<unknown>>;
+  /** Stores a value under the key. */
   write(key: string, value: unknown): Promise<Outcome>;
+  /** Removes the key. */
   remove(key: string): Promise<Outcome>;
   /** Every key, sorted. */
   list(): Promise<Outcome<string[]>>;

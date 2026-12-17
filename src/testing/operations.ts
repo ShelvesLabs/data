@@ -20,7 +20,9 @@ type Operation = (call: BackendCall, args: Args) => Promise<Args>;
 
 /** What the memory backend knows of the consumer: its datasets, with their rules, and ids. */
 export interface MemoryOperations {
+  /** The datasets, with their rules. */
   readonly datasets?: readonly Dataset[];
+  /** The source of ids; all zeros when left out. */
   readonly random?: Random;
 }
 

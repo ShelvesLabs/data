@@ -90,3 +90,24 @@ class Snapshots(unittest.TestCase):
             self.assertLess(methods.data_measure(folder=root)["sizes"][key], info["size"] / 10)
             read = methods.data_snapshot_read(id=info["id"], **context)
             self.assertEqual(held(key, stored), read["capture"])
+
+
+class Accounts(unittest.TestCase):
+    def test_keeps_history_written_with_no_account_as_unassigned(self):
+        record = {
+            "origin": {"device": "tablet", "epoch": 1},
+            "period": "2026-03-02",
+            "metric": "played",
+            "kind": "count",
+            "value": 4,
+            "revision": 1,
+            "at": 1000,
+        }
+        context = {"datasets": [{"id": "usage", "version": 1}], "now": 1000000000000}
+        query = {"range": {"from": "2026-03-02", "to": "2026-03-03"}, "metrics": ["played"]}
+        with tempfile.TemporaryDirectory() as root:
+            methods = DataMethods([root], CATALOG, counting_random())
+            parts = [{"id": "2026-03", "records": [record], "coverage": []}]
+            methods.data_history_write(folder=root, dataset="usage", parts=parts, **context)
+            got = methods.data_history_query(folder=root, dataset="usage", query=query, **context)
+            self.assertEqual(got["results"][0]["value"], 4)

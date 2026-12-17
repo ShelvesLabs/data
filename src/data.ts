@@ -29,13 +29,17 @@ import { prepareWrite, type WritePlace } from "./writes";
 
 /** The revision and time a write stored. */
 export interface Written {
+  /** The revision the document now has. */
   readonly revision: number;
+  /** When it was written, by the consumer's clock. */
   readonly updatedAt: number;
 }
 
 /** The writes and removals of one {@link Data.transaction}, gathered before any is checked. */
 export interface Transaction {
+  /** Gathers a write; checked when the transaction runs. */
   write<T>(dataset: Dataset<T>, value: T, place?: WritePlace): void;
+  /** Gathers a removal. */
   remove(dataset: Dataset, place?: Place): void;
   /**
    * Writes what `next` makes of the stored value when the transaction runs, or removes the
@@ -57,6 +61,7 @@ export interface Snapshots {
   ): Promise<Outcome<SnapshotTaken>>;
   /** The snapshots, newest first. */
   list(): Promise<Outcome<SnapshotInfo[]>>;
+  /** Removes a snapshot. */
   remove(id: string): Promise<Outcome>;
   /** A snapshot's documents of a dataset, as a read gives them, with the store untouched. */
   documents<T>(id: string, dataset: Dataset<T>): Promise<Outcome<CapturedDocuments<T>>>;
@@ -67,11 +72,13 @@ export type BackupReadOptions = Pick<ImportOptions, "products" | "scope" | "maxB
 
 /** How to write a backup file. */
 export interface ExportOptions extends CaptureOptions {
+  /** Where the file goes and how it is written. */
   readonly container: Container;
 }
 
 /** A migration that may go on without its safety snapshot, after the user confirmed it. */
 export interface MigrationOptions {
+  /** Go on when the safety snapshot cannot be taken: only after the user confirmed it. */
   readonly withoutRestorePoint?: boolean;
 }
 
@@ -80,6 +87,7 @@ export interface MigrationOptions {
  * names a dataset throws a `DataError` with `unknown-dataset` when it was never registered.
  */
 export interface Data {
+  /** The store the datasets live in. */
   readonly store: Store;
   /**
    * Adds a dataset. One registered later joins capture, export and measurement with no other change.
@@ -94,7 +102,10 @@ export interface Data {
    * not read answers `unreadable`, `missing-migration` or `corrupt`, and stays as it is.
    */
   readDocument<T>(dataset: Dataset<T>, place?: Place): Promise<Outcome<Document<T> | undefined>>;
+  /** Writes a document after checking the value, the revision and the dataset's quota; answers
+   *  the revision and time it stored. */
   writeDocument<T>(dataset: Dataset<T>, value: T, place?: WritePlace): Promise<Outcome<Written>>;
+  /** Removes a document; succeeds when there is none. */
   removeDocument(dataset: Dataset, place?: Place): Promise<Outcome>;
   /** The ids of a collection's documents, sorted. */
   listDocuments(dataset: Dataset, place?: Pick<Place, "account">): Promise<Outcome<string[]>>;
@@ -104,6 +115,7 @@ export interface Data {
   migrateStored(dataset: Dataset, options?: MigrationOptions): Promise<Outcome<MigrationReport>>;
   /** Removes the originals {@link Data.migrateStored} kept for a dataset. */
   clearPreserved(dataset: Dataset): Promise<Outcome>;
+  /** The bytes the store holds, by dataset and by what the library keeps beside them. */
   measure(): Promise<Outcome<Measurement>>;
   /**
    * Runs before every capture, snapshot, export, import, restore and reset, so writes still
@@ -113,6 +125,7 @@ export interface Data {
   beforeCapture(flush: () => unknown): () => void;
   /** A consistent read of the essential datasets, after every pending write lands. */
   capture(options?: CaptureOptions): Promise<Outcome<Capture>>;
+  /** The restore points of this store. */
   readonly snapshots: Snapshots;
   /** A full capture as a backup file, answered only after it reads back and verifies. */
   exportBackup(options: ExportOptions): Promise<Outcome<Uint8Array | string>>;
@@ -136,6 +149,7 @@ export interface Data {
 
 /** What {@link openData} gives: the datasets' access and how an interrupted commit ended. */
 export interface Opened {
+  /** The data to work with. */
   readonly data: Data;
   /** Reported once. When it failed, every call tries again first, and answers its failure. */
   readonly recovery: Outcome<Recovery>;
@@ -143,6 +157,7 @@ export interface Opened {
 
 /** What {@link openData} works over. */
 export interface DataOptions {
+  /** The store the datasets live in. */
   readonly store: Store;
   /** The product's id, written in every backup file and checked on import. */
   readonly product: string;
@@ -152,6 +167,7 @@ export interface DataOptions {
   readonly clock?: Clock;
   /** The random source for ids; the system's when left out. */
   readonly random?: Random;
+  /** When snapshots are taken and how many are kept. */
   readonly snapshots?: SnapshotSettings;
 }
 

@@ -22,8 +22,11 @@ export interface HistoryDataset extends Dataset<Segment> {
 
 /** What a history dataset is declared with. */
 export interface HistoryOptions {
+  /** The dataset's id. */
   readonly id: string;
+  /** The ids of the metrics whose values are readings of one figure. */
   readonly observed?: readonly string[];
+  /** The most bytes the dataset may hold. */
   readonly quota?: number;
 }
 

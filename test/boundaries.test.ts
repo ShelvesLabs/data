@@ -68,13 +68,28 @@ describe("the package's text", () => {
     expect(reading.map((path) => relative(root, path))).toEqual(["src/system.ts"]);
   });
 
-  it("keeps the main entry off the testing helpers and the history", () => {
-    const main = sources.filter((path) => !/\/(testing|history|backend)\//.test(path));
+  it("keeps the main entry off the testing helpers, the history, the backend and the art", () => {
+    const main = sources.filter((path) => !/\/(testing|history|backend|art)\//.test(path));
     const reaching = (word: string) =>
       main.filter((path) => imports(path).some((from) => from.includes(word)));
     expect(reaching("testing")).toEqual([]);
     expect(reaching("history")).toEqual([]);
     expect(reaching("backend")).toEqual([]);
+    expect(reaching("/art/")).toEqual([]);
+  });
+
+  it("lets the art reach only the errors, the ports and the system clock", () => {
+    const own = sources.filter((path) => path.includes("/art/"));
+    const reached = new Set(["../errors", "../ports", "../system"]);
+    // The usage example in the entry's documentation imports the package by name.
+    const code = (path: string) => text(path).replace(/^\s*\*.*$/gm, "");
+    const outside = own.flatMap((path) =>
+      [...code(path).matchAll(/from "([^"]+)"/g)]
+        .map((match) => match[1] ?? "")
+        .filter((from) => !from.startsWith("./") && !reached.has(from)),
+    );
+    expect(own.length).toBeGreaterThan(0);
+    expect(outside).toEqual([]);
   });
 
   it.each(["history", "backend"])("lets %s reach the main entry and its backend calls", (entry) => {

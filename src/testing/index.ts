@@ -1,3 +1,5 @@
+export type { ArtFault, MemoryArtPorts } from "./art";
+export { memoryArtPorts } from "./art";
 export type { MemoryBackend } from "./backend";
 export { memoryBackend } from "./backend";
 export type { MemoryOperations } from "./operations";

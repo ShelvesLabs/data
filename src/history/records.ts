@@ -10,18 +10,28 @@ export type Value = number | readonly string[];
 
 /** One writer: a device, and the epoch it raises when it starts again from a restored or imported state. */
 export interface Origin {
+  /** The device's id. */
   readonly device: string;
+  /** Rises when the device starts again from a restored or imported state. */
   readonly epoch: number;
 }
 
 /** One value of one metric for one entity over one period, as one origin wrote it. */
 export interface HistoryRecord {
+  /** The writer of the record. */
   readonly origin: Origin;
+  /** The day, month or year the value is for. */
   readonly period: Period;
+  /** The metric's id. */
   readonly metric: string;
+  /** The entity the value is about, for a metric kept per entity. */
   readonly entity?: string;
+  /** How the value joins another of the same record. */
   readonly kind: Kind;
+  /** The value for the period. */
   readonly value: Value;
+  /** Rises when the same writer writes the record again, so the higher revision wins in a
+   *  merge. */
   readonly revision: number;
   /** The instant, in UTC milliseconds, of its last write. */
   readonly at: number;
@@ -34,24 +44,35 @@ export interface HistoryRecord {
 
 /** What was removed on purpose: one identity, without its period, over a range, and when. */
 export interface Tombstone {
+  /** The writer whose records were removed. */
   readonly origin: Origin;
+  /** The metric's id. */
   readonly metric: string;
+  /** The entity, for a metric kept per entity. */
   readonly entity?: string;
+  /** How the removed records join. */
   readonly kind: Kind;
+  /** The days removed. */
   readonly range: Range;
+  /** When the user removed them, in UTC milliseconds. */
   readonly at: number;
 }
 
 /** A span of days in which an origin was collecting. */
 export interface Coverage {
+  /** The origin that was collecting. */
   readonly origin: Origin;
+  /** The days it was collecting. */
   readonly range: Range;
 }
 
 /** One stored document of a history dataset: a month's records, or a year's. */
 export interface Segment {
+  /** The records the segment holds. */
   readonly records: readonly HistoryRecord[];
+  /** The spans in which each origin was collecting. */
   readonly coverage: readonly Coverage[];
+  /** What the user removed from the segment, kept so a merge does not bring it back. */
   readonly tombstones: readonly Tombstone[];
 }
 

@@ -10,6 +10,7 @@ export type CapturedDocument<T> = Document<T> & Place;
 
 /** A dataset's documents in a backup or a snapshot. */
 export interface CapturedDocuments<T> {
+  /** The documents, in the order the capture holds them. */
   readonly documents: readonly CapturedDocument<T>[];
   /** Documents that do not read: a bad record, a bad place, a missing migration or a bad value. */
   readonly unreadable: number;
