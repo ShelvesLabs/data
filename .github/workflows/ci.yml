@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   node:
-    uses: shelveslabs/.github/.github/workflows/node-package.yml@main
+    uses: shelveslabs/.github/.github/workflows/node-package.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:
       node-versions: '["26"]'
       pack-checks: true
@@ -24,7 +24,7 @@ jobs:
 
   # The node job's `check` runs the backend's tests with the runner's python3 too.
   backend:
-    uses: shelveslabs/.github/.github/workflows/python-package.yml@main
+    uses: shelveslabs/.github/.github/workflows/python-package.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:
       working-directory: backend
       commands: |
@@ -45,11 +45,11 @@ jobs:
 
   # Required status check: `compliance / validate`.
   compliance:
-    uses: shelveslabs/.github/.github/workflows/compliance.yml@main
+    uses: shelveslabs/.github/.github/workflows/compliance.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
 
   # The backend's development dependencies, from its uv.lock.
   compliance-backend:
-    uses: shelveslabs/.github/.github/workflows/compliance.yml@main
+    uses: shelveslabs/.github/.github/workflows/compliance.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:
       js-licenses: false
       working-directory: backend

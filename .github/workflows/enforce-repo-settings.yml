@@ -10,7 +10,7 @@ permissions: {}
 
 jobs:
   enforce:
-    uses: shelveslabs/.github/.github/workflows/enforce-repo-settings.yml@main
+    uses: shelveslabs/.github/.github/workflows/enforce-repo-settings.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:
       # The checks this repository's CI reports, separated by commas.
       required-checks: "ci / validate,compliance / validate,pr-title / validate"
