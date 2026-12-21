@@ -71,9 +71,18 @@ export function mergedCoverage(a: readonly Coverage[], b: readonly Coverage[]): 
     .flatMap(([, { origin, ranges }]) => joined(ranges).map((range) => ({ origin, range })));
 }
 
-function mergedTombstones(a: readonly Tombstone[], b: readonly Tombstone[]) {
-  const all = new Map([...a, ...b].map((tombstone) => [textOf(tombstone), tombstone]));
-  return [...all.values()].sort((x, y) => (textOf(x) < textOf(y) ? -1 : 1));
+const spanOf = ({ at: _, ...span }: Tombstone) => textOf(span);
+
+/** One tombstone per series and range, the latest removal kept, in one stored order. */
+export function mergedTombstones(a: readonly Tombstone[], b: readonly Tombstone[]): Tombstone[] {
+  const all = new Map<string, Tombstone>();
+  for (const tombstone of [...a, ...b]) {
+    const span = spanOf(tombstone);
+    const own = all.get(span);
+    if (!own || tombstone.at > own.at) all.set(span, tombstone);
+  }
+  const keyed = [...all.values()].map((tombstone) => [textOf(tombstone), tombstone] as const);
+  return keyed.sort(([x], [y]) => (x < y ? -1 : 1)).map(([, tombstone]) => tombstone);
 }
 
 /**

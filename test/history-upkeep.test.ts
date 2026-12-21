@@ -151,6 +151,34 @@ describe("removal", () => {
   });
 });
 
+describe("tombstones", () => {
+  it("keep one per series and range, the latest removal, however often it comes", async () => {
+    const opened = await historyAt();
+    const { data, clock } = opened;
+    const march = periodRange("2026-03");
+    for (let time = 0; time < 3; time++) {
+      await wrote(opened.writer(), [count("launches", "2026-03-10")]);
+      unwrap(await removeHistory(data, plays, { range: march, clock }));
+      clock.advance(1000);
+    }
+    const stones = (await segmentAt(opened, "2026-03"))?.tombstones;
+    expect(stones?.map((stone) => stone.at)).toEqual([clock.now() - 1000]);
+  });
+
+  it("left over from earlier removals collapse at the next write", async () => {
+    const opened = await historyAt();
+    const stone = { origin: here, metric: "launches", entity: "g1", kind: "count" as const };
+    const range = periodRange("2026-03");
+    const stones = [1, 2, 3].map((at) => ({ ...stone, range, at }));
+    const id = { account: "unassigned", id: "2026-03" };
+    unwrap(
+      await opened.data.transaction((t) => t.write(plays, segment([], { tombstones: stones }), id)),
+    );
+    await wrote(opened.writer(), [count("launches", "2026-03-10", 1, "g2")]);
+    expect((await segmentAt(opened, "2026-03"))?.tombstones).toEqual([{ ...stone, range, at: 3 }]);
+  });
+});
+
 describe("a merge", () => {
   it("adds what is new, keeps the higher revision and leaves out what was removed", async () => {
     const opened = await historyAt();
