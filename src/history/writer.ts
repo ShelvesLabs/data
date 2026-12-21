@@ -15,7 +15,7 @@ import {
   type Value,
 } from "./records";
 import { inBackend } from "./remote";
-import { type HistoryDataset, mergedCoverage, segmentOf } from "./segments";
+import { type HistoryDataset, mergedCoverage, mergedTombstones, segmentOf } from "./segments";
 
 /** One value to record; the period is the day of `at` unless given. */
 export interface Entry {
@@ -104,7 +104,8 @@ function written(current: Segment | undefined, part: Segment): Segment {
     (item) => !records.some((record) => identityOf(record) === identityOf(item)),
   );
   const coverage = mergedCoverage(base.coverage, part.coverage);
-  return { ...base, records: ordered([...kept, ...records]), coverage };
+  const tombstones = mergedTombstones(base.tombstones, []);
+  return { ...base, records: ordered([...kept, ...records]), coverage, tombstones };
 }
 
 /** A segment's new records and coverage, to join into what it holds. */

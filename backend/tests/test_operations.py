@@ -6,6 +6,7 @@ import unittest
 import zlib
 
 from shelveslabs_data import DataMethods, Dataset
+from shelveslabs_data.history.segments import merge_segments
 
 from .catalog import CATALOG, counting_random
 from .shared import FIXTURES, fixture_json
@@ -111,3 +112,21 @@ class Accounts(unittest.TestCase):
             methods.data_history_write(folder=root, dataset="usage", parts=parts, **context)
             got = methods.data_history_query(folder=root, dataset="usage", query=query, **context)
             self.assertEqual(got["results"][0]["value"], 4)
+
+
+class Tombstones(unittest.TestCase):
+    def test_keeps_one_per_series_and_range_with_the_latest_removal(self):
+        stone = {
+            "origin": {"device": "tablet", "epoch": 1},
+            "metric": "played",
+            "kind": "count",
+            "range": {"from": "2026-03-01", "to": "2026-04-01"},
+        }
+        earlier = {"records": [], "coverage": [], "tombstones": [{**stone, "at": 1}]}
+        later = {
+            "records": [],
+            "coverage": [],
+            "tombstones": [{**stone, "at": 2}, {**stone, "at": 2}],
+        }
+        merged = merge_segments(earlier, later)
+        self.assertEqual(merged["tombstones"], [{**stone, "at": 2}])
