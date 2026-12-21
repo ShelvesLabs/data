@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 - 2026-12-21
+
+- Pin reusable workflows
+- Keep one tombstone per series and span
+
 ## 0.1.0 - 2026-12-17
 
 - Add local data, backups and history
