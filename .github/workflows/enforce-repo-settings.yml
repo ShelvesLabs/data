@@ -2,6 +2,11 @@ name: Enforce repository settings
 
 on:
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Read the current settings and print what would change; change nothing.
+        type: boolean
+        default: true
   schedule:
     - cron: "7 5 * * 1" # Mondays at 05:07, Brasília time
       timezone: America/Sao_Paulo
@@ -10,12 +15,13 @@ permissions: {}
 
 jobs:
   enforce:
-    uses: shelveslabs/.github/.github/workflows/enforce-repo-settings.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
+    uses: shelveslabs/.github/.github/workflows/enforce-repo-settings.yml@a4825fad2d821baaf5a257180d5e27bc68ce5d7e # v1.2.0
     with:
       # The checks this repository's CI reports, separated by commas.
       required-checks: "ci / validate,compliance / validate,pr-title / validate"
       # JSON array of extra labels, e.g. area labels.
       extra-labels: "[]"
       app-client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
+      dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
     secrets:
       app-private-key: ${{ secrets.ORG_BOT_PRIVATE_KEY }}
