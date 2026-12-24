@@ -28,7 +28,7 @@ export interface BackupAccept {
   readonly products: readonly string[];
   /** Every scope when left out. */
   readonly scope?: CaptureScope;
-  /** 16 MiB when left out. */
+  /** 16 MiB when left out, and never more. */
   readonly maxBytes?: number;
 }
 
@@ -40,10 +40,14 @@ export interface Backend {
   store(folder: string): Store;
   /**
    * Writes a capture as a backup file through a synced temporary file and a rename, then reads it
-   * back and verifies it. Answers the file's size in bytes.
+   * back and verifies it. Answers the file's size in bytes. A name that already exists is refused
+   * with `bad-path`: no file is written over.
    */
   exportBackup(capture: Capture, file: BackupFile, container: Container): Promise<Outcome<number>>;
-  /** A backup file read within limits and verified, as the capture an import takes. */
+  /**
+   * A backup file read within limits and verified, as the capture an import takes. Only a regular
+   * file is read, and a link is not followed.
+   */
   readBackup(file: BackupFile, accept: BackupAccept): Promise<Outcome<Capture>>;
 }
 

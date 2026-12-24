@@ -2,6 +2,7 @@ import errno
 import unittest
 from unittest import mock
 
+from shelveslabs_data import files
 from shelveslabs_data.answers import Refused
 
 from .shared import InFolder
@@ -27,6 +28,41 @@ class Records(InFolder):
         self.assertEqual(refused.exception.code, "corrupt")
         path.write_text("not a record", encoding="utf-8")
         self.assertEqual(self.records.sizes(), {})
+
+    def test_reads_a_file_past_the_limit_as_corrupt(self):
+        self.records.write("settings", {"theme": "dark"})
+        with mock.patch.object(files, "RECORD", 16):
+            with self.assertRaises(Refused) as refused:
+                self.records.read("settings")
+            self.assertEqual(self.records.sizes(), {})
+        self.assertEqual(refused.exception.code, "corrupt")
+        self.assertEqual(self.records.read("settings"), (True, {"theme": "dark"}))
+
+    def test_follows_no_link_to_a_record(self):
+        self.records.write("settings", {"theme": "dark"})
+        (path,) = self.folder.glob("*.record")
+        moved = path.rename(self.folder / "moved")
+        path.symlink_to(moved)
+        with self.assertRaises(Refused) as refused:
+            self.records.read("settings")
+        self.assertEqual(refused.exception.code, "corrupt")
+        self.assertEqual(self.records.sizes(), {})
+
+    def test_leaves_a_folder_named_as_a_record_out(self):
+        self.records.write("settings", {"theme": "dark"})
+        (path,) = self.folder.glob("*.record")
+        path.unlink()
+        path.mkdir()
+        self.assertEqual(self.records.read("settings"), (False, None))
+        self.assertEqual(self.records.sizes(), {})
+
+    def test_refuses_a_write_past_the_limit(self):
+        self.records.write("settings", {"theme": "dark"})
+        with mock.patch.object(files, "RECORD", 100), self.assertRaises(Refused) as refused:
+            self.records.write("settings", {"theme": "x" * 100})
+        self.assertEqual(refused.exception.code, "too-large")
+        self.assertEqual(refused.exception.params, {"key": "settings", "size": 186})
+        self.assertEqual(self.records.read("settings"), (True, {"theme": "dark"}))
 
     def test_refuses_a_key_outside_the_pattern(self):
         for key in ("", "a/b", "x" * 201, 3):

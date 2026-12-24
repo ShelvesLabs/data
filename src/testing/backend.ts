@@ -1,6 +1,6 @@
 import { sha256 } from "../checksum";
 import { type Accept, type Capture, type Container, readBackup, writeBackup } from "../envelope";
-import type { Failure } from "../errors";
+import { type Failure, fail } from "../errors";
 import type { Change } from "../store";
 import type { BackendCall } from "../ports";
 import { byteLength } from "../text";
@@ -60,6 +60,8 @@ const refused = (failure: Failure): Args => ({
 });
 
 async function exported(backups: Backups, args: Args): Promise<Args> {
+  if (backups.has(backupKey(args)))
+    return refused(fail("bad-path", { path: String(args.name), reason: "exists" }));
   const capture = args.capture as Capture;
   const file = writeBackup(capture, args.container as Container);
   const back = await readBackup(file, { products: [capture.manifest.product] });

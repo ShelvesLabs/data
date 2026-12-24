@@ -72,13 +72,17 @@ describe("the backend package", () => {
     expect(unwrap(await data.listDocuments(notes, { account: "u1" }))).toEqual(["a", "b"]);
     unwrap(await data.snapshots.create("manual"));
     const capture = unwrap(await data.capture({ all: true }));
-    const file = { folder, name: "notes.slvault" };
     for (const container of ["archive", "text"] as const) {
+      const file = { folder, name: `notes-${container}.slvault` };
       unwrap(await backend.exportBackup(capture, file, container));
       expect(unwrap(await backend.readBackup(file, { products: ["app"] }))).toEqual(capture);
       expect(
         await data.previewImport(unwrap(await backend.readBackup(file, { products: ["app"] }))),
       ).toMatchObject({ ok: true });
+      expect(await backend.exportBackup(capture, file, container)).toMatchObject({
+        code: "bad-path",
+        params: { path: file.name, reason: "exists" },
+      });
     }
     expect(await data.exportBackup({ container: "text" })).toMatchObject({ ok: true });
 

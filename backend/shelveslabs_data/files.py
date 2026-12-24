@@ -2,10 +2,12 @@
 rename. A file holds its key, the SHA-256 of its text and the text, so a damaged one is caught."""
 
 import hashlib
+import io
 import json
 import os
 import re
 import secrets
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -14,10 +16,15 @@ from .text import compact, sha256
 
 KEY = re.compile(r"[A-Za-z0-9._:-]{1,200}")
 SUFFIX = ".record"
+# The most a record's file holds: what a backup file may unpack to.
+RECORD = 64 << 20
 
-# Windows has neither flag; there a folder cannot be opened to be synced.
+# Windows has none of the first three; there a folder cannot be opened to be synced. It has the
+# last one, without which a file's bytes are read as text.
 NO_LINK = getattr(os, "O_NOFOLLOW", 0)
+NO_BLOCK = getattr(os, "O_NONBLOCK", 0)
 FOLDER = getattr(os, "O_DIRECTORY", None)
+BYTES = getattr(os, "O_BINARY", 0)
 
 
 def sync_folder(folder: Path) -> None:
@@ -46,6 +53,34 @@ def write_atomic(path: Path, data: bytes) -> None:
     sync_folder(path.parent)
 
 
+def write_new(path: Path, data: bytes) -> None:
+    """Writes a file under a name nothing holds yet, whole or not at all."""
+    try:
+        # The name is taken first, so a file that appears meanwhile is never written over.
+        open(path, "xb").close()
+    except FileExistsError as error:
+        raise Refused("bad-path", path=path.name, reason="exists") from error
+    try:
+        write_atomic(path, data)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def read_limited(path: Path, limit: int) -> bytes:
+    """The first `limit + 1` bytes of a regular file, so a longer one shows. A link is not
+    followed."""
+    if path.is_symlink():
+        raise Refused("bad-path", path=path.name, reason="link")
+    # A named pipe opened without NO_BLOCK hangs until something writes to it.
+    handle = os.open(path, os.O_RDONLY | NO_LINK | NO_BLOCK | BYTES)
+    if not stat.S_ISREG(os.fstat(handle).st_mode):
+        os.close(handle)
+        raise Refused("bad-path", path=path.name, reason="not-a-file")
+    with open(handle, "rb") as file:
+        return file.read(limit + 1)
+
+
 def _name(key: str) -> str:
     # Keys differ in case and hold ':', which some file systems fold or refuse.
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:40] + SUFFIX
@@ -60,8 +95,13 @@ def _checked(key: Any) -> str:
 def _parts(path: Path) -> tuple[str, str, str]:
     """The key, the checksum and the text; empty parts for a file that is not a record."""
     try:
-        key, total, text = path.read_text(encoding="utf-8").split("\n", 2)
-    except (UnicodeDecodeError, ValueError):
+        data = read_limited(path, RECORD)
+        if len(data) > RECORD:
+            return "", "", ""
+        # As text, so line ends another system rewrote still split the parts.
+        whole = io.TextIOWrapper(io.BytesIO(data), encoding="utf-8").read()
+        key, total, text = whole.split("\n", 2)
+    except (Refused, UnicodeDecodeError, ValueError):
         return "", "", ""
     return key, total, text
 
@@ -86,6 +126,9 @@ class Records:
         key = _checked(key)
         text = compact(value)
         data = f"{key}\n{sha256(text)}\n{text}".encode()
+        if len(data) > RECORD:
+            # A file past the limit would not read back, and a commit's journal has to.
+            raise Refused("too-large", key=key, size=len(data))
         write_atomic(self.folder / _name(key), data)
 
     def has(self, key: str) -> bool:
