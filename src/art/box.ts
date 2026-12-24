@@ -31,7 +31,9 @@ export async function keptList(box: ArtBox): Promise<Kept[]> {
     return response ? [keptOf(url, response)] : [];
   };
   const list = (await Promise.all(keys.map(read))).flat();
-  return list.sort((a, b) => b.at - a.at);
+  // The box lists what entered first, first: turned around, copies kept at the same instant stay
+  // newest first through the sort.
+  return list.reverse().sort((a, b) => b.at - a.at);
 }
 
 // Too old goes first; the rest leaves oldest first, past the count or the bytes.

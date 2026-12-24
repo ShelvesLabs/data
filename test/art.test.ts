@@ -241,6 +241,18 @@ describe("expiry", () => {
     expect(world.ports.kept("data-art-1")).toEqual([cover(4)]);
   });
 
+  it("removes what entered first among copies kept at the same instant", async () => {
+    const { art, open, ports } = start();
+    for (let n = 1; n <= 5; n += 1) {
+      await art.ask(cover(n));
+      await settle();
+    }
+    expect(await open({ kept: 4 }).expire()).toEqual({ ok: true, value: 1 });
+    expect(ports.kept("data-art-1")).toEqual([cover(2), cover(3), cover(4), cover(5)]);
+    expect(await open({ kept: 2 }).expire()).toEqual({ ok: true, value: 2 });
+    expect(ports.kept("data-art-1")).toEqual([cover(4), cover(5)]);
+  });
+
   it("runs on its own once a download goes past the limits", async () => {
     const { ports } = await keptOver(3, { kept: 2 });
     expect(ports.kept("data-art-1")).toEqual([cover(2), cover(3)]);
