@@ -83,3 +83,12 @@ export function listingKeyValue() {
   const port = memoryKeyValue();
   return { ...port, list: () => port.keys() };
 }
+
+/** The same draws on every run: whole numbers from 0 to below a limit. */
+export function draws(seed: number) {
+  let state = seed;
+  return (limit: number) => {
+    state = (Math.imul(state, 1_103_515_245) + 12_345) & 0x7fffffff;
+    return Math.floor((state / 0x80000000) * limit);
+  };
+}

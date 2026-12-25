@@ -86,6 +86,23 @@ turning a gap into zero; `consolidate` and `applyRetention` fold days into month
 years; `removeHistory` leaves tombstones so `mergeHistory` and imports do not bring removed periods
 back, and two devices' records merge without counting twice.
 
+## Sync between devices
+
+`@shelveslabs/data/sync` merges what two devices keep, each on its own. `mergeEntries` joins two
+lists by id: for an id on both sides the entry with the newer `updatedAt` stays, whole, and an entry
+removed since its last change is left out. `mergeTombstones` joins the removals, and `ended` says
+which ones to let go; `mergeFields` joins values by key, each with a clock of its own. On equal
+clocks the content decides, or a rule the plugin gives, so both devices end with the same result
+whichever merges first. `sameValue` says whether two values hold the same content, whatever the
+order of their keys, so a device up to date has nothing to write.
+
+```ts
+import { mergeEntries, mergeTombstones } from "@shelveslabs/data/sync";
+
+const removed = mergeTombstones(own.removed, theirs.removed);
+const notes = mergeEntries(own.notes, theirs.notes, { tombstones: removed });
+```
+
 ## Remote images
 
 `@shelveslabs/data/art` keeps images from the origins a plugin names. `ask` downloads an image once,

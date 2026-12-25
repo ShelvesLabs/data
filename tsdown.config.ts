@@ -6,6 +6,7 @@ export default defineConfig({
     art: "src/art/index.ts",
     backend: "src/backend/index.ts",
     history: "src/history/index.ts",
+    sync: "src/sync/index.ts",
     testing: "src/testing/index.ts",
   },
   format: ["esm", "cjs"],

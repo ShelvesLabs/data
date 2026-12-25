@@ -75,19 +75,23 @@ describe("the package's text", () => {
     expect(reading.map((path) => relative(root, path))).toEqual(["src/system.ts"]);
   });
 
-  it("keeps the main entry off the testing helpers, the history, the backend and the art", () => {
-    const main = sources.filter((path) => !/\/(testing|history|backend|art)\//.test(path));
+  it("keeps the main entry off every other entry", () => {
+    const main = sources.filter((path) => !/\/(testing|history|backend|art|sync)\//.test(path));
     const reaching = (word: string) =>
       main.filter((path) => imports(path).some((from) => from.includes(word)));
     expect(reaching("testing")).toEqual([]);
     expect(reaching("history")).toEqual([]);
     expect(reaching("backend")).toEqual([]);
     expect(reaching("/art/")).toEqual([]);
+    expect(reaching("/sync/")).toEqual([]);
   });
 
-  it("lets the art reach only the errors, the ports and the system clock", () => {
-    const own = sources.filter((path) => path.includes("/art/"));
-    const reached = new Set(["../errors", "../ports", "../system"]);
+  it.each([
+    ["art", ["../errors", "../ports", "../system"]],
+    ["sync", ["../errors", "../ports", "../system", "../text"]],
+  ])("lets %s reach only %j", (entry, allowed) => {
+    const own = sources.filter((path) => path.includes(`/${entry}/`));
+    const reached = new Set(allowed);
     // The usage example in the entry's documentation imports the package by name.
     const code = (path: string) => text(path).replace(/^\s*\*.*$/gm, "");
     const outside = own.flatMap((path) =>
