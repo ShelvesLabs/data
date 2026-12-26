@@ -1,4 +1,5 @@
-import { type Clock, type Data, type Outcome, systemClock } from "../index";
+import { type Clock, type Data, type Outcome, type Schedule, systemClock } from "../index";
+import { systemSchedule } from "../system";
 import { succeed } from "./outcome";
 import { checkedRange, clipped, localDay, monthsOf, type Range, periodRange } from "./periods";
 import {
@@ -33,9 +34,6 @@ export interface Entry {
   readonly period?: string;
 }
 
-/** Calls `run` once after `delay` milliseconds; gives the call that cancels it. */
-export type Schedule = (run: () => void, delay: number) => () => void;
-
 /** What a {@link recordWriter} writes under and how often. */
 export interface WriterOptions {
   /** The device and epoch the records are written as. */
@@ -61,18 +59,6 @@ export interface RecordWriter {
   /** Persists what is gathered and stops. */
   close(): Promise<Outcome>;
 }
-
-interface Timers {
-  setTimeout(run: () => void, delay: number): unknown;
-  clearTimeout(handle: unknown): void;
-}
-
-const timers = globalThis as unknown as Timers;
-
-const systemSchedule: Schedule = (run, delay) => {
-  const handle = timers.setTimeout(run, delay);
-  return () => timers.clearTimeout(handle);
-};
 
 interface Pending {
   readonly records: Map<string, HistoryRecord>;

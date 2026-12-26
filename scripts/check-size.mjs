@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 const KB = 1024;
-const LIMITS = { index: 20 * KB, art: 5 * KB, backend: 20 * KB, history: 26 * KB, sync: 4 * KB };
+const LIMITS = { index: 20 * KB, art: 5 * KB, backend: 20 * KB, history: 26 * KB, sync: 5 * KB };
 const dist = new URL("../dist/", import.meta.url);
 
 function loaded(file, seen = new Set()) {

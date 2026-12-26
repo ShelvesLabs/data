@@ -124,6 +124,12 @@ if (!theirs.ok || !sameValue(theirs.value.value, merged)) {
 }
 ```
 
+`syncPasses` runs the plugin's own pass (read, merge, keep, write) one at a time: at once on
+`request`, a while after the last `changed`, and periodically from `start`. Triggers that come
+during a pass make a single one after it. The `still` a pass receives turns false when sync is no
+longer allowed, `stop` was called or the `scope`, such as the account, is another; a pass that asks
+it before each effect keeps what it merged for one account away from the next.
+
 ## Remote images
 
 `@shelveslabs/data/art` keeps images from the origins a plugin names. `ask` downloads an image once,

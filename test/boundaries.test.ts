@@ -103,15 +103,18 @@ describe("the package's text", () => {
     expect(outside).toEqual([]);
   });
 
-  it.each(["history", "backend"])("lets %s reach the main entry and its backend calls", (entry) => {
-    const own = sources.filter((path) => path.includes(`/${entry}/`));
-    const reached = new Set(["../index", "../remote"]);
-    const outside = own.flatMap((path) =>
-      imports(path).filter((from) => !from.startsWith("./") && !reached.has(from)),
-    );
-    expect(own.length).toBeGreaterThan(0);
-    expect(outside).toEqual([]);
-  });
+  it.each(["history", "backend"])(
+    "lets %s reach the main entry, its system and its backend calls",
+    (entry) => {
+      const own = sources.filter((path) => path.includes(`/${entry}/`));
+      const reached = new Set(["../index", "../remote", "../system"]);
+      const outside = own.flatMap((path) =>
+        imports(path).filter((from) => !from.startsWith("./") && !reached.has(from)),
+      );
+      expect(own.length).toBeGreaterThan(0);
+      expect(outside).toEqual([]);
+    },
+  );
 });
 
 describe("the import rule", () => {

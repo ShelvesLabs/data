@@ -1,3 +1,4 @@
+export type { Schedule } from "../index";
 export type { CompactOptions, Retention } from "./compact";
 export { applyRetention, consolidate } from "./compact";
 export type { Period, Range } from "./periods";
@@ -17,5 +18,5 @@ export type { IncomingSegment, MergeOptions, RemoveOptions } from "./remove";
 export { mergeHistory, removeHistory } from "./remove";
 export type { HistoryDataset, HistoryOptions } from "./segments";
 export { historyDataset } from "./segments";
-export type { Entry, RecordWriter, Schedule, WriterOptions } from "./writer";
+export type { Entry, RecordWriter, WriterOptions } from "./writer";
 export { recordWriter } from "./writer";

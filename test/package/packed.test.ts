@@ -95,6 +95,7 @@ describe("the packed package", () => {
       "mergeTombstones",
       "sameValue",
       "sharedCopy",
+      "syncPasses",
     ]);
     expect(imported[5]).toContain("memoryArtPorts");
     const deep = `require.resolve("@shelveslabs/data/dist/index.js")`;
@@ -119,6 +120,7 @@ describe("the packed package", () => {
     expect(sync.filter((e) => e.example).map((e) => e.name)).toEqual([
       "sharedCopy",
       "mergeEntries",
+      "syncPasses",
     ]);
   }, 30_000);
 

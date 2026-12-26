@@ -45,6 +45,9 @@ export type BackendCall = (
 /** Random bytes, for ids. */
 export type Random = (size: number) => Uint8Array;
 
+/** Calls `run` once after `delay` milliseconds; gives the call that cancels it. */
+export type Schedule = (run: () => void, delay: number) => () => void;
+
 /**
  * Where devices keep the text they share. A call that fails throws or rejects; an error whose
  * `code` is one of the library's keeps it, any other reads as `unavailable`.
