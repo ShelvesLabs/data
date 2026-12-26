@@ -89,7 +89,13 @@ describe("the packed package", () => {
     expect(imported[1]).toEqual(["ART_LIMITS", "openArt", "systemArtPorts"]);
     expect(imported[2]).toContain("openBackend");
     expect(imported[3]).toContain("queryRange");
-    expect(imported[4]).toEqual(["mergeEntries", "mergeFields", "mergeTombstones", "sameValue"]);
+    expect(imported[4]).toEqual([
+      "mergeEntries",
+      "mergeFields",
+      "mergeTombstones",
+      "sameValue",
+      "sharedCopy",
+    ]);
     expect(imported[5]).toContain("memoryArtPorts");
     const deep = `require.resolve("@shelveslabs/data/dist/index.js")`;
     expect(() => node(["--input-type=commonjs", "-e", deep])).toThrow();
@@ -110,7 +116,10 @@ describe("the packed package", () => {
     const art = exported(join(installed, "dist", "art.d.ts"));
     expect(art.filter((e) => e.example).map((e) => e.name)).toEqual(["openArt"]);
     const sync = exported(join(installed, "dist", "sync.d.ts"));
-    expect(sync.filter((e) => e.example).map((e) => e.name)).toEqual(["mergeEntries"]);
+    expect(sync.filter((e) => e.example).map((e) => e.name)).toEqual([
+      "sharedCopy",
+      "mergeEntries",
+    ]);
   }, 30_000);
 
   it("runs the readme's example", () => {

@@ -28,6 +28,7 @@ export const ERROR_CODES = [
   "bad-period",
   "bad-range",
   "protocol-mismatch",
+  "unconfirmed",
 ] as const;
 
 /** One of {@link ERROR_CODES}. */

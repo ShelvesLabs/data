@@ -44,3 +44,18 @@ export type BackendCall = (
 
 /** Random bytes, for ids. */
 export type Random = (size: number) => Uint8Array;
+
+/**
+ * Where devices keep the text they share. A call that fails throws or rejects; an error whose
+ * `code` is one of the library's keeps it, any other reads as `unavailable`.
+ *
+ * @since 0.2.0
+ */
+export interface CopyTransport {
+  /** The text under the key, or `undefined` when there is none. */
+  read(key: string): Promise<string | undefined>;
+  /** Puts a text under the key, in place of any other. */
+  write(key: string, text: string): Promise<void>;
+  /** The longest text the place keeps whole, in UTF-16 code units, when it is known. */
+  readonly ceiling?: number;
+}

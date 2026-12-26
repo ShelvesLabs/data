@@ -103,6 +103,27 @@ const removed = mergeTombstones(own.removed, theirs.removed);
 const notes = mergeEntries(own.notes, theirs.notes, { tombstones: removed });
 ```
 
+`sharedCopy` keeps the text the devices share, over a transport the plugin gives: two functions that
+read and write a text under a key. `read` gives the copy or says why there is none (`absent`,
+`unreadable` or `failed`); `fit` picks the value, or the first smaller version given with it, whose
+text is within the ceiling; `write` counts only once the text reads back. The ceiling is the
+transport's or the plugin's, never the library's, and a codec changes the text's form, to compress
+it or to add a checksum. While the last read found a copy it could not read, such as one of a newer
+version, `write` leaves it there unless the plugin asks for it with `replace`. A copy that arrives
+after that read is written over, so read in every pass.
+
+```ts
+import { mergeEntries, sameValue, sharedCopy } from "@shelveslabs/data/sync";
+
+const copy = sharedCopy<Note[]>({ transport, key: "notes", ceiling: 100_000 });
+const theirs = await copy.read();
+const merged = theirs.ok ? mergeEntries(own, theirs.value.value) : own;
+if (!theirs.ok || !sameValue(theirs.value.value, merged)) {
+  const fitted = await copy.fit(merged);
+  if (fitted.ok) await copy.write(fitted.value);
+}
+```
+
 ## Remote images
 
 `@shelveslabs/data/art` keeps images from the origins a plugin names. `ask` downloads an image once,
@@ -164,8 +185,9 @@ if (backend.ok) {
 
 `@shelveslabs/data/testing` gives what tests need: a key-value port and a backend in memory (given
 the datasets, it runs the backend's operations too), a manual clock with a time zone, a store whose
-writes fail when the test says so, and art ports in memory (`memoryArtPorts`) whose downloads and
-disk fail on demand.
+writes fail when the test says so, art ports in memory (`memoryArtPorts`) whose downloads and disk
+fail on demand, and a copy transport in memory (`memoryCopyTransport`) whose calls a test holds,
+fails or alters.
 
 ## Development
 

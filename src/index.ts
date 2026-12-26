@@ -31,7 +31,7 @@ export { keyValueStore } from "./key-value-store";
 export type { Measurement } from "./measure";
 export { memoryStore } from "./memory-store";
 export type { MigrationReport } from "./migrate";
-export type { BackendCall, Clock, KeyValuePort, Random, StoreKind } from "./ports";
+export type { BackendCall, Clock, CopyTransport, KeyValuePort, Random, StoreKind } from "./ports";
 export type { SnapshotInfo, SnapshotKind, SnapshotTaken } from "./snapshots";
 export type { RecoveryOffer, RecoveryReport } from "./startup";
 export type { Change, Recovery, Store } from "./store";
