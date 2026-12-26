@@ -150,7 +150,8 @@ image.src = await art.ask("https://images.example.com/covers/12.jpg");
 ```
 
 Stores opened with the same `name` (`data-art-1` by default) share one box on disk. The ports take
-the platform's own `fetch`, `URL`, `caches` and `Response`; `systemArtPorts` binds them.
+the platform's own `fetch`, `URL`, `caches` and `Response`; `systemArtPorts` binds them, those of
+the page the code runs in or of the one it is given.
 
 ## Python backend
 
