@@ -51,6 +51,9 @@ const saved = await data.transaction((t) => {
 if (!saved.ok) console.log(saved.code); // for example "no-space", with `saved.params`
 ```
 
+A transaction that fails leaves every value as it was, and reads keep answering while the store has
+no room.
+
 ## Stores and clocks
 
 `keyValueStore(port, namespace)` keeps every key under `<namespace>/`. A port with `list` is listed

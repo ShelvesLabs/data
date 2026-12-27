@@ -4,14 +4,14 @@ import type { Context, SnapshotSettings } from "./context";
 import { createRegistry, type Dataset, type Registry } from "./datasets";
 import { decode, type Document, keyOf, type Place } from "./documents";
 import { type Capture, type Container, readBackup, writeBackup } from "./envelope";
-import { done, type Failure, type Outcome, succeed } from "./errors";
-import { commitChanges, recoverJournal } from "./journal";
+import { done, type Outcome, succeed } from "./errors";
 import { type Measurement, measurement } from "./measure";
 import { clearPreserved, type MigrationReport, migrateStored } from "./migrate";
 import type { Clock, Random } from "./ports";
 import { historyCalls, localOperations, type Operations, remoteOperations } from "./operations";
 import { serial } from "./queue";
 import { bindData, storeBackend } from "./remote";
+import { commitIn, settledBy, settling } from "./settling";
 import { type SnapshotInfo, type SnapshotKind, type SnapshotTaken, safetyOf } from "./snapshots";
 import type { RecoveryReport } from "./startup";
 import type { Change, Recovery, Store } from "./store";
@@ -151,7 +151,10 @@ export interface Data {
 export interface Opened {
   /** The data to work with. */
   readonly data: Data;
-  /** Reported once. When it failed, every call tries again first, and answers its failure. */
+  /**
+   * Reported once. When it failed, every call tries again first; until that works, reads answer
+   * what the store held before the commit and writes answer the failure.
+   */
   readonly recovery: Outcome<Recovery>;
 }
 
@@ -256,8 +259,7 @@ async function commit(ctx: Context, items: readonly Gathered[]): Promise<Outcome
     if (!change.ok) return change;
     changes.push(change.value);
   }
-  const committed = changes.length ? await commitChanges(ctx.store, changes) : done;
-  if (!committed.ok) ctx.unsettle(committed);
+  const committed = changes.length ? await commitIn(ctx, changes) : done;
   return counted(ctx, committed);
 }
 
@@ -283,9 +285,14 @@ async function guard(ctx: Context, ops: Operations, skip = false) {
   return skip ? undefined : safetyOf(await ops.snapshot(ctx, "pre-migration", {}, true));
 }
 
-function migrated(ctx: Context, ops: Operations, dataset: Dataset, options: MigrationOptions = {}) {
+async function migrated(
+  ctx: Context,
+  ops: Operations,
+  dataset: Dataset,
+  options: MigrationOptions = {},
+) {
   const guarded = () => guard(ctx, ops, options.withoutRestorePoint);
-  return migrateStored(ctx.store, dataset, guarded).then((outcome) => counted(ctx, outcome));
+  return counted(ctx, await settledBy(ctx, migrateStored(ctx.store, dataset, guarded)));
 }
 
 function documents(ctx: Context, ops: Operations, queued: Queued) {
@@ -317,7 +324,7 @@ function documents(ctx: Context, ops: Operations, queued: Queued) {
     },
     clearPreserved: async (dataset: Dataset) => {
       const known = registry.get(dataset);
-      return queued(() => clearPreserved(ctx.store, known));
+      return queued(() => settledBy(ctx, clearPreserved(ctx.store, known)));
     },
   };
 }
@@ -408,11 +415,14 @@ function flushing() {
  */
 export async function openData(options: DataOptions): Promise<Opened> {
   const { store } = options;
-  let settled = await recoverJournal(store);
+  const settled = await settling(store);
+  const recovered = settled.outcome();
   let commits = 0;
   const registry = createRegistry();
   const ctx: Context = {
-    store,
+    get store() {
+      return settled.store();
+    },
     clock: options.clock ?? systemClock(),
     random: options.random ?? systemRandom(),
     registry,
@@ -423,21 +433,17 @@ export async function openData(options: DataOptions): Promise<Opened> {
     committed: () => {
       commits += 1;
     },
-    unsettle: (failure) => {
-      settled = failure;
-    },
-  };
-  const ready = async (): Promise<Failure | undefined> => {
-    if (!settled.ok) settled = await recoverJournal(store);
-    return settled.ok ? undefined : settled;
+    unsettle: settled.unsettle,
   };
   const run = serial();
-  const queued: Queued = (task) => run(async () => (await ready()) ?? task());
+  const queued: Queued = (task) => run(async () => (await settled.ready()) ?? task());
   const flushes = flushing();
   const backend = storeBackend(store);
   const ops = backend ? remoteOperations(backend) : localOperations;
   const data: Data = {
-    store,
+    get store() {
+      return settled.store();
+    },
     registerDataset: (dataset) => registry.register(dataset as Dataset),
     datasets: () => registry.list(),
     ...documents(ctx, ops, queued),
@@ -446,5 +452,5 @@ export async function openData(options: DataOptions): Promise<Opened> {
     ...recovery(ctx, ops, queued, flushes.flushed),
   };
   if (backend) bindData(data, historyCalls(ctx, backend, queued));
-  return { data, recovery: settled };
+  return { data, recovery: recovered };
 }

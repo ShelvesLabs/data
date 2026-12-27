@@ -3,7 +3,7 @@ import type { Context } from "./context";
 import { deflate, fromBase64, inflate, toBase64 } from "./deflate";
 import { type Capture, contentDigest, verified } from "./envelope";
 import { type Failure, fail, type Outcome, succeed } from "./errors";
-import { commitChanges } from "./journal";
+import { commitIn } from "./settling";
 import { byteLength, canonical, hex, utf8 } from "./text";
 import { decodeUtf8, LIMITS } from "./zip";
 
@@ -149,7 +149,7 @@ async function keep(
     { key: INDEX, value: kept },
     ...dropped.map((old) => ({ key: snapshotKey(old.id) })),
   ];
-  const committed = await commitChanges(ctx.store, changes);
+  const committed = await commitIn(ctx, changes);
   if (!committed.ok) return committed;
   const total = kept.reduce((sum, item) => sum + item.size, 0);
   const warn = total > (ctx.snapshots.warnAt ?? Number.POSITIVE_INFINITY);
@@ -185,7 +185,7 @@ export async function removeSnapshot(ctx: Context, id: string): Promise<Outcome>
   if (!index.ok) return index;
   if (!index.value.some((info) => info.id === id)) return fail("unknown-snapshot", { id });
   const kept = index.value.filter((info) => info.id !== id);
-  return commitChanges(ctx.store, [{ key: INDEX, value: kept }, { key: snapshotKey(id) }]);
+  return commitIn(ctx, [{ key: INDEX, value: kept }, { key: snapshotKey(id) }]);
 }
 
 /** What a safety snapshot's outcome means to the step it guards. */

@@ -4,7 +4,7 @@ import type { Context } from "./context";
 import type { Dataset } from "./datasets";
 import { decode } from "./documents";
 import { done, type Outcome, succeed } from "./errors";
-import { commitChanges } from "./journal";
+import { commitIn } from "./settling";
 import { datasetOf } from "./keys";
 import { readSnapshot, type SnapshotInfo, snapshotIndex } from "./snapshots";
 import { canonical } from "./text";
@@ -120,7 +120,7 @@ async function quarantine(
     ...added.map((copy) => ({ key: copy.key, value: values.get(copy.of) })),
     ...pruned(all, now).map((key) => ({ key })),
   ];
-  const committed = changes.length ? await commitChanges(ctx.store, changes) : done;
+  const committed = changes.length ? await commitIn(ctx, changes) : done;
   return committed.ok ? succeed(added.length) : committed;
 }
 

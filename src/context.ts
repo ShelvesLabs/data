@@ -23,6 +23,6 @@ export interface Context {
   /** How many commits this handle has made. */
   watermark(): number;
   committed(): void;
-  /** Forces a recovery before the next call, after a commit that failed part way. */
-  unsettle(failure: Failure): void;
+  /** Undoes a commit that failed part way, now or before the next call. */
+  unsettle(failure: Failure): void | Promise<void>;
 }

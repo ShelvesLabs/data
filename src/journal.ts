@@ -1,11 +1,13 @@
 // A commit over a plain store: stage every value, record the journal, apply, then clear both.
 // Staged values are written before the journal, so a journal on disk always names a complete
 // set; the checksums catch a staged value that changed after it was written. The journal also
-// keeps what each key held, so such a commit is undone instead of left half applied.
+// keeps what each key held, so such a commit is undone instead of left half applied, and the
+// store still reads as it was while there is no way to undo it.
 import { sha256 } from "./checksum";
 import { done, type Failure, type Outcome, succeed } from "./errors";
 import { JOURNAL, STAGED } from "./keys";
 import type { Change, Recovery, Store } from "./store";
+import { byteLength, copy } from "./text";
 
 interface Before {
   readonly value?: unknown;
@@ -78,16 +80,24 @@ async function clearStaged(store: Store): Promise<Outcome> {
   );
 }
 
+async function journalGone(store: Store): Promise<boolean> {
+  const read = await store.read(JOURNAL);
+  return read.ok && read.value === undefined;
+}
+
+// The commit ends with its journal: staged values that would not go are left for the next one.
 async function cleared(store: Store, recovery: Recovery): Promise<Outcome<Recovery>> {
   const removed = await store.remove(JOURNAL);
-  const staged = removed.ok ? await clearStaged(store) : removed;
-  return staged.ok ? succeed(recovery) : staged;
+  // A store that keeps its own list of keys may fail after the journal went.
+  if (!removed.ok && !(await journalGone(store))) return removed;
+  await clearStaged(store);
+  return succeed(recovery);
 }
 
 // Staged values with no journal are what a commit cut before its journal left; nothing was applied.
 async function leftovers(store: Store): Promise<Outcome<Recovery>> {
-  const staged = await clearStaged(store);
-  return staged.ok ? succeed("none") : staged;
+  await clearStaged(store);
+  return succeed("none");
 }
 
 // A failure before the journal is recorded leaves nothing applied; the staged values go.
@@ -105,7 +115,7 @@ async function prepare(store: Store, changes: readonly Change[]): Promise<Outcom
 
 /**
  * Applies the changes whole or not at all. A failure after the journal is recorded leaves it for
- * {@link recoverJournal} to finish.
+ * {@link undoJournal}, and a stop there for {@link recoverJournal}.
  */
 export async function commitChanges(store: Store, changes: readonly Change[]): Promise<Outcome> {
   if (store.commit) return store.commit(changes);
@@ -144,9 +154,12 @@ function undoOf({ key, before }: Entry): Change[] {
   return ["value" in before ? { key, value: before.value } : { key }];
 }
 
-// Every key goes back to what it held, whether or not the cut commit reached it.
+// Every key goes back to what it held, whether or not the cut commit reached it. The staged values
+// go first and the keys go back last to first, so no step needs more room than the store had.
 async function undo(store: Store, entries: readonly Entry[]): Promise<Outcome<Recovery>> {
-  const undone = await apply(store, entries.flatMap(undoOf));
+  const freed = await clearStaged(store);
+  if (!freed.ok) return freed;
+  const undone = await apply(store, [...entries].reverse().flatMap(undoOf));
   return undone.ok ? cleared(store, "rolled-back") : undone;
 }
 
@@ -154,18 +167,68 @@ async function replay(store: Store, entries: readonly Entry[]): Promise<Outcome<
   const changes = await Promise.all(entries.map((entry) => stagedChange(store, entry)));
   if (!changes.every((change) => change !== undefined)) return undo(store, entries);
   const applied = await apply(store, changes);
-  return applied.ok ? cleared(store, "finished") : applied;
+  return applied.ok ? cleared(store, "finished") : undo(store, entries);
 }
 
-/**
- * Finishes a commit cut after its journal when every staged value is intact, and otherwise rolls
- * it back, writing each key's earlier value again.
- */
-export async function recoverJournal(store: Store): Promise<Outcome<Recovery>> {
+type Settle = (store: Store, entries: readonly Entry[]) => Promise<Outcome<Recovery>>;
+
+async function settled(store: Store, settle: Settle): Promise<Outcome<Recovery>> {
   if (store.recover) return store.recover();
   const journal = await store.read(JOURNAL);
   if (!journal.ok) return journal;
   if (journal.value === undefined) return leftovers(store);
   const entries = entriesOf(journal.value);
-  return entries ? replay(store, entries) : cleared(store, "rolled-back");
+  return entries ? settle(store, entries) : cleared(store, "rolled-back");
+}
+
+/**
+ * Finishes a commit cut after its journal when every staged value is intact and fits, and
+ * otherwise rolls it back, writing each key's earlier value again.
+ */
+export const recoverJournal = (store: Store): Promise<Outcome<Recovery>> => settled(store, replay);
+
+/** Rolls back a commit that answered a failure. */
+export const undoJournal = (store: Store): Promise<Outcome<Recovery>> => settled(store, undo);
+
+const sizeOf = (value: unknown) => byteLength(JSON.stringify(value));
+
+function heldBy(store: Store, entries: readonly Entry[], failure: Failure): Store {
+  const held = new Map(
+    entries.flatMap(({ key, before }): [string, unknown][] =>
+      before ? [[key, before.value]] : [],
+    ),
+  );
+  const earlier = [...held].filter(([, value]) => value !== undefined);
+  const refuse = () => Promise.resolve(failure);
+  return {
+    kind: store.kind,
+    writable: () => false,
+    read: (key) =>
+      held.has(key) ? Promise.resolve(succeed(copy(held.get(key)))) : store.read(key),
+    write: refuse,
+    remove: refuse,
+    list: async () => {
+      const keys = await store.list();
+      if (!keys.ok) return keys;
+      const others = keys.value.filter((key) => !held.has(key));
+      return succeed([...others, ...earlier.map(([key]) => key)].sort());
+    },
+    measure: async () => {
+      const sizes = await store.measure();
+      if (!sizes.ok) return sizes;
+      const others = Object.entries(sizes.value).filter(([key]) => !held.has(key));
+      const sized = earlier.map(([key, value]): [string, number] => [key, sizeOf(value)]);
+      return succeed(Object.fromEntries([...others, ...sized]));
+    },
+  };
+}
+
+/**
+ * The store as it was before the commit its journal holds, for a commit that cannot be settled
+ * yet: every write answers the failure. None when the store does not read either.
+ */
+export async function storeBefore(store: Store, failure: Failure): Promise<Store | undefined> {
+  if (store.recover) return undefined;
+  const journal = await store.read(JOURNAL);
+  return journal.ok ? heldBy(store, entriesOf(journal.value) ?? [], failure) : undefined;
 }

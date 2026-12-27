@@ -69,10 +69,7 @@ describe.each([
     expect(seen).toEqual([
       ...[0, 1, 2, 3].map((cut) => [cut, false, "none", old]),
       ...[4, 5, 6, 7].map((cut) => [cut, false, "finished", fresh]),
-      [8, false, "none", fresh],
-      [9, false, "none", fresh],
-      [10, false, "none", fresh],
-      [11, true, "none", fresh],
+      ...[8, 9, 10, 11].map((cut) => [cut, true, "none", fresh]),
     ]);
   });
 
@@ -135,7 +132,7 @@ describe("transactions of one consumer", () => {
     expect(unwrap(await data.readDocument(parts, { id: "c" }))).toBeUndefined();
   });
 
-  it("answer unavailable to readers until a commit cut short is settled", async () => {
+  it("read as before a commit that failed part way, then and once it is undone", async () => {
     const inner = memoryStore();
     const faults = faultyStore(inner);
     await seeded(inner);
@@ -143,9 +140,11 @@ describe("transactions of one consumer", () => {
     data.registerDataset(parts);
     faults.failWrites("unavailable", 5);
     expect((await data.transaction(writeAll("new"))).ok).toBe(false);
-    expect(await data.readDocument(parts, { id: "c" })).toMatchObject({ code: "unavailable" });
+    const first = () => data.readDocument(parts, { id: "a" });
+    expect(unwrap(await first())?.value.theme).toBe("old");
     faults.heal();
-    expect(unwrap(await data.readDocument(parts, { id: "c" }))?.value.theme).toBe("new");
+    expect(unwrap(await first())?.value.theme).toBe("old");
+    expect(await leftovers(inner)).toEqual([]);
   });
 
   it("write the journal once for ten keys", async () => {
