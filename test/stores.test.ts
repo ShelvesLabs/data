@@ -103,6 +103,26 @@ describe("the key-value store", () => {
     expect(unwrap(await store.measure())).toEqual({ k: 1 });
   });
 
+  it("lists a key after a failure to save its own list, in this run and the next", async () => {
+    const port = memoryKeyValue();
+    let full = true;
+    const write = (key: string, value: unknown) => {
+      if (full && key === "one/") throw Object.assign(new Error(), { code: "no-space" });
+      return port.write(key, value);
+    };
+    const store = keyValueStore({ ...port, write }, "one");
+    expect(await store.write("k", 1)).toMatchObject({ code: "no-space" });
+    full = false;
+    unwrap(await store.write("k", 1));
+    expect(unwrap(await store.list())).toEqual(["k"]);
+    expect(unwrap(await keyValueStore(port, "one").list())).toEqual(["k"]);
+    full = true;
+    expect(await store.remove("k")).toMatchObject({ code: "no-space" });
+    full = false;
+    unwrap(await store.remove("k"));
+    expect(unwrap(await keyValueStore(port, "one").list())).toEqual([]);
+  });
+
   it("refuses a namespace outside the allowed set", () => {
     expect(() => keyValueStore(memoryKeyValue(), "a/b")).toThrow("invalid-key");
   });

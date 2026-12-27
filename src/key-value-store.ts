@@ -6,6 +6,8 @@ import { byteLength } from "./text";
 
 interface Listing {
   keys(): Promise<Set<string>>;
+  /** Saves a list an earlier change could not. */
+  saved(): Promise<void>;
   added(key: string): Promise<void>;
   removed(key: string): Promise<void>;
 }
@@ -20,6 +22,7 @@ function listed(
   const under = (key: string) => key.startsWith(index) && key.length > index.length;
   return {
     keys: async () => new Set((await list()).filter(under).map((key) => key.slice(index.length))),
+    saved: async () => undefined,
     added: async () => undefined,
     removed: async () => undefined,
   };
@@ -32,16 +35,24 @@ function indexed(port: KeyValuePort, index: string): Listing {
     known ??= new Set(asKeys(await port.read(index)));
     return known;
   };
-  const save = async (next: Set<string>) => port.write(index, [...next]);
+  let unsaved = false;
+  const save = async (next: Set<string>) => {
+    unsaved = true;
+    await port.write(index, [...next]);
+    unsaved = false;
+  };
   return {
     keys,
+    saved: async () => {
+      if (unsaved) await save(await keys());
+    },
     added: async (key) => {
       const listed = await keys();
       if (!listed.has(key)) await save(listed.add(key));
     },
     removed: async (key) => {
       const listed = await keys();
-      if (listed.delete(key)) await save(listed);
+      if (listed.delete(key) || unsaved) await save(listed);
     },
   };
 }
@@ -64,6 +75,7 @@ export function keyValueStore(port: KeyValuePort, namespace: string): Store {
   return createStore(port.kind, {
     read: (key) => port.read(full(key)),
     write: async (key, value) => {
+      await listing.saved();
       await port.write(full(key), value);
       await listing.added(key);
     },
