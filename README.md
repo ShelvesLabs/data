@@ -177,11 +177,12 @@ methods = DataMethods([data_folder], [settings, history_dataset("usage")])
 
 Each method takes named arguments and answers a dict, `{"ok": True, ...}` or
 `{"ok": False, "code": ..., "params": ...}`, and never raises. Every file goes through a synced
-temporary file and a rename, and commits survive a stop at any step. A file is read only when it is
-a regular one, never through a link, and up to a limit: 16 MiB for a backup file, 64 MiB for a
-stored value. An export never writes over a name already in use. On the frontend, `openBackend`
-from `@shelveslabs/data/backend` checks the protocol over the plugin's call function; data opened
-over its store sends each operation to the backend, with the same calls as anywhere else:
+temporary file and a rename, and commits survive a full disk and a stop at any step. A file is read
+only when it is a regular one, never through a link, and up to a limit: 16 MiB for a backup file,
+64 MiB for a stored value. An export never writes over a name already in use. On the frontend,
+`openBackend` from `@shelveslabs/data/backend` checks the protocol over the plugin's call function;
+data opened over its store sends each operation to the backend, with the same calls as anywhere
+else:
 
 ```ts
 import { openBackend } from "@shelveslabs/data/backend";

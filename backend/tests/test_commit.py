@@ -1,4 +1,5 @@
 import unittest
+from contextlib import suppress
 from unittest import mock
 
 from shelveslabs_data import files
@@ -23,11 +24,11 @@ def cut_after(count: int):
     write, remove = Records.write, Records.remove
 
     def guarded(original):
-        def run(self, *args):
+        def run(self, *args, **named):
             if budget["left"] <= 0:
                 raise OSError("cut")
             budget["left"] -= 1
-            return original(self, *args)
+            return original(self, *args, **named)
 
         return run
 
@@ -51,10 +52,11 @@ class Commit(InFolder):
         for count in range(9):
             with self.subTest(cut=count):
                 self.seed()
-                with cut_after(count), self.assertRaises(OSError):
+                with cut_after(count), suppress(OSError):
                     commit(self.records, CHANGES)
                 recover(self.records)
-                self.assertIn(contents(self.records), (BEFORE, AFTER))
+                # The journal goes at the seventh: the commit answered, whatever is left behind.
+                self.assertEqual(contents(self.records), AFTER if count > 6 else BEFORE)
 
     def test_undoes_the_applied_part_of_a_cut_commit_whose_staged_value_changed(self):
         for count in (4, 5):

@@ -8,6 +8,8 @@ import os
 import re
 import secrets
 import stat
+import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,10 @@ from .text import compact, sha256
 
 KEY = re.compile(r"[A-Za-z0-9._:-]{1,200}")
 SUFFIX = ".record"
+# Seconds after which a temporary file belongs to a write that was cut, not to one under way.
+ABANDONED = 600
+# Tells one file written under a key from the next.
+Stamp = tuple[int, int]
 # The most a record's file holds: what a backup file may unpack to.
 RECORD = 64 << 20
 
@@ -134,12 +140,33 @@ class Records:
     def has(self, key: str) -> bool:
         return (self.folder / _name(_checked(key))).is_file()
 
+    def stamp(self, key: str) -> Stamp | None:
+        """Which file the key has now; None when there is none."""
+        try:
+            found = os.stat(self.folder / _name(_checked(key)))
+        except OSError:
+            return None
+        return found.st_ino, found.st_mtime_ns
+
+    def clear_temporary(self) -> None:
+        """Removes the temporary files that cut writes left."""
+        for path in self.folder.glob(f".*{SUFFIX}.*.tmp"):
+            with suppress(OSError):
+                if time.time() - path.stat().st_mtime > ABANDONED:
+                    path.unlink()
+
     def sorted_keys(self) -> list[str]:
         """Every key, sorted."""
         return sorted(self.sizes())
 
-    def remove(self, key: Any) -> None:
-        (self.folder / _name(_checked(key))).unlink(missing_ok=True)
+    def remove(self, key: Any, lasting: bool = True) -> None:
+        """Removes the key; one that is not `lasting` may be back after a power cut."""
+        try:
+            (self.folder / _name(_checked(key))).unlink()
+        except FileNotFoundError:
+            return
+        if lasting:
+            sync_folder(self.folder)
 
     def sizes(self) -> dict[str, int]:
         """Each key with the bytes of its text."""

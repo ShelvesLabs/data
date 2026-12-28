@@ -74,36 +74,38 @@ class DataMethods(Operations):
 
     @answering
     def data_open(self, folder: Any = None, **_: Any) -> Answer:
-        return answer(outcome=journal.recover(self._records(folder)))
+        records = self._records(folder)
+        records.clear_temporary()
+        return answer(outcome=journal.settle(records)[1])
 
     @answering
     def data_read(self, folder: Any = None, key: Any = None, **_: Any) -> Answer:
-        found, value = self._records(folder).read(key)
+        found, value = journal.as_settled(self._records(folder)).read(key)
         return answer(value=value) if found else answer()
 
     @answering
     def data_write(
         self, folder: Any = None, key: Any = None, value: Any = None, **_: Any
     ) -> Answer:
-        self._records(folder).write(key, value)
+        self._settled(folder).write(key, value)
         return answer()
 
     @answering
     def data_remove(self, folder: Any = None, key: Any = None, **_: Any) -> Answer:
-        self._records(folder).remove(key)
+        self._settled(folder).remove(key)
         return answer()
 
     @answering
     def data_list(self, folder: Any = None, **_: Any) -> Answer:
-        return answer(keys=list(self._records(folder).sizes()))
+        return answer(keys=journal.as_settled(self._records(folder)).sorted_keys())
 
     @answering
     def data_measure(self, folder: Any = None, **_: Any) -> Answer:
-        return answer(sizes=self._records(folder).sizes())
+        return answer(sizes=journal.as_settled(self._records(folder)).sizes())
 
     @answering
     def data_commit(self, folder: Any = None, changes: Any = None, **_: Any) -> Answer:
-        journal.commit(self._records(folder), changes)
+        journal.commit(self._settled(folder), changes)
         return answer()
 
     @answering
