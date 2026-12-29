@@ -175,6 +175,8 @@ describe("over a store that stays full", () => {
     expect((await change(data)).ok).toBe(false);
     expect(await themes(data)).toEqual(OLD);
     expect(data.store.writable()).toBe(false);
+    const keys = unwrap(await data.store.list());
+    expect(keys).toEqual(["parts:goes", "parts:grows", "parts:shrinks"]);
     const stored = unwrap(await data.measure()).datasets.parts;
     from(() => false);
     expect(await themes(data)).toEqual(OLD);

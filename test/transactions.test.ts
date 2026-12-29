@@ -190,6 +190,24 @@ describe("a commit whose earlier value does not read", () => {
     expect(await contents(inner)).toEqual({ a: 1 });
   });
 
+  it("answers unconfirmed when nothing says whether the journal went", async () => {
+    const inner = memoryStore();
+    let away = false;
+    const store: Store = {
+      ...inner,
+      read: (key) => (away ? Promise.resolve(fail("unavailable")) : inner.read(key)),
+      remove: async (key) => {
+        await inner.remove(key);
+        away = true;
+        return fail("unavailable");
+      },
+    };
+    expect(await commitChanges(store, [{ key: "a", value: 1 }])).toMatchObject({
+      code: "unconfirmed",
+    });
+    expect((await contents(inner)).a).toBe(1);
+  });
+
   it("stops before staging anything when the store fails", async () => {
     const { inner, store } = unreadable("unavailable");
     const changes = [

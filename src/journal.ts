@@ -4,7 +4,7 @@
 // keeps what each key held, so such a commit is undone instead of left half applied, and the
 // store still reads as it was while there is no way to undo it.
 import { sha256 } from "./checksum";
-import { done, type Failure, type Outcome, succeed } from "./errors";
+import { done, fail, type Failure, type Outcome, succeed } from "./errors";
 import { JOURNAL, STAGED } from "./keys";
 import type { Change, Recovery, Store } from "./store";
 import { byteLength, copy } from "./text";
@@ -80,16 +80,19 @@ async function clearStaged(store: Store): Promise<Outcome> {
   );
 }
 
-async function journalGone(store: Store): Promise<boolean> {
+// A store that keeps its own list of keys may fail after the journal went, and one that answers
+// neither the removal nor the read leaves no way to know.
+async function journalLeft(store: Store, failure: Failure): Promise<Failure | undefined> {
   const read = await store.read(JOURNAL);
-  return read.ok && read.value === undefined;
+  if (!read.ok) return fail("unconfirmed");
+  return read.value === undefined ? undefined : failure;
 }
 
 // The commit ends with its journal: staged values that would not go are left for the next one.
 async function cleared(store: Store, recovery: Recovery): Promise<Outcome<Recovery>> {
   const removed = await store.remove(JOURNAL);
-  // A store that keeps its own list of keys may fail after the journal went.
-  if (!removed.ok && !(await journalGone(store))) return removed;
+  const left = removed.ok ? undefined : await journalLeft(store, removed);
+  if (left) return left;
   await clearStaged(store);
   return succeed(recovery);
 }
@@ -190,6 +193,8 @@ export const recoverJournal = (store: Store): Promise<Outcome<Recovery>> => sett
 /** Rolls back a commit that answered a failure. */
 export const undoJournal = (store: Store): Promise<Outcome<Recovery>> => settled(store, undo);
 
+const isOwn = (key: string) => key === JOURNAL || key.startsWith(STAGED);
+
 const sizeOf = (value: unknown) => byteLength(JSON.stringify(value));
 
 function heldBy(store: Store, entries: readonly Entry[], failure: Failure): Store {
@@ -210,7 +215,7 @@ function heldBy(store: Store, entries: readonly Entry[], failure: Failure): Stor
     list: async () => {
       const keys = await store.list();
       if (!keys.ok) return keys;
-      const others = keys.value.filter((key) => !held.has(key));
+      const others = keys.value.filter((key) => !held.has(key) && !isOwn(key));
       return succeed([...others, ...earlier.map(([key]) => key)].sort());
     },
     measure: async () => {
