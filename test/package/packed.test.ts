@@ -13,6 +13,7 @@ const ENTRIES = {
   "@shelveslabs/data": "index",
   "@shelveslabs/data/art": "art",
   "@shelveslabs/data/backend": "backend",
+  "@shelveslabs/data/cache": "cache",
   "@shelveslabs/data/history": "history",
   "@shelveslabs/data/sync": "sync",
   "@shelveslabs/data/testing": "testing",
@@ -88,8 +89,9 @@ describe("the packed package", () => {
     expect(imported[0]).toContain("openData");
     expect(imported[1]).toEqual(["ART_LIMITS", "openArt", "systemArtPorts"]);
     expect(imported[2]).toContain("openBackend");
-    expect(imported[3]).toContain("queryRange");
-    expect(imported[4]).toEqual([
+    expect(imported[3]).toEqual(["openCache"]);
+    expect(imported[4]).toContain("queryRange");
+    expect(imported[5]).toEqual([
       "mergeEntries",
       "mergeFields",
       "mergeTombstones",
@@ -97,7 +99,7 @@ describe("the packed package", () => {
       "sharedCopy",
       "syncPasses",
     ]);
-    expect(imported[5]).toContain("memoryArtPorts");
+    expect(imported[6]).toContain("memoryArtPorts");
     const deep = `require.resolve("@shelveslabs/data/dist/index.js")`;
     expect(() => node(["--input-type=commonjs", "-e", deep])).toThrow();
   });
@@ -116,6 +118,8 @@ describe("the packed package", () => {
     ]);
     const art = exported(join(installed, "dist", "art.d.ts"));
     expect(art.filter((e) => e.example).map((e) => e.name)).toEqual(["openArt"]);
+    const cache = exported(join(installed, "dist", "cache.d.ts"));
+    expect(cache.filter((e) => e.example).map((e) => e.name)).toEqual(["openCache"]);
     const sync = exported(join(installed, "dist", "sync.d.ts"));
     expect(sync.filter((e) => e.example).map((e) => e.name)).toEqual([
       "sharedCopy",

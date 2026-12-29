@@ -5,6 +5,7 @@ export default defineConfig({
     index: "src/index.ts",
     art: "src/art/index.ts",
     backend: "src/backend/index.ts",
+    cache: "src/cache/index.ts",
     history: "src/history/index.ts",
     sync: "src/sync/index.ts",
     testing: "src/testing/index.ts",

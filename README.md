@@ -133,6 +133,40 @@ during a pass make a single one after it. The `still` a pass receives turns fals
 longer allowed, `stop` was called or the `scope`, such as the account, is another; a pass that asks
 it before each effect keeps what it merged for one account away from the next.
 
+## Cached public data
+
+`@shelveslabs/data/cache` keeps public data that is slow to ask for and can be asked for again, such
+as what a catalog says of each book. Nothing about an account or a person belongs in it. Each space
+has a version, an age and a size; `load` gives what is held at once, stale entries included, and
+asks for the rest in one call, so there is something to show while the new values come.
+
+```ts
+import { keyValueStore } from "@shelveslabs/data";
+import { openCache } from "@shelveslabs/data/cache";
+
+const cache = openCache({ store: keyValueStore(port, "cache") });
+const tags = cache.space<string[]>({
+  name: "tags",
+  version: 1,
+  freshFor: 14 * 86_400_000,
+  maxBytes: 512 * 1024,
+  validate: (value): value is string[] => Array.isArray(value),
+});
+
+// `askTags(ids)` resolves with `[id, tags]` pairs; an id with no answer is asked again next time.
+const { held, arriving } = await tags.load(ids, askTags);
+show(held);
+show(await arriving);
+```
+
+A space is read once, in a few reads, and answers from memory after that; `get` gives an entry at
+once when it is. Changes are written together a few seconds later, and `end` writes what waits, so
+call it when the plugin stops. Past `maxBytes` (1 MiB by default) the entries least recently used
+leave. Another version, a damaged page or a full disk leaves entries absent or in memory, never a
+rejection. `measure` and `clear` serve a cache settings page, and `expire` removes what is too old
+and the spaces no longer declared. Captures, backups and resets leave the cache alone. It works over
+any store, the Python backend's files included; give it a namespace or folder of its own.
+
 ## Remote images
 
 `@shelveslabs/data/art` keeps images from the origins a plugin names. `ask` downloads an image once,

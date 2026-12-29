@@ -76,18 +76,22 @@ describe("the package's text", () => {
   });
 
   it("keeps the main entry off every other entry", () => {
-    const main = sources.filter((path) => !/\/(testing|history|backend|art|sync)\//.test(path));
+    const main = sources.filter(
+      (path) => !/\/(testing|history|backend|art|cache|sync)\//.test(path),
+    );
     const reaching = (word: string) =>
       main.filter((path) => imports(path).some((from) => from.includes(word)));
     expect(reaching("testing")).toEqual([]);
     expect(reaching("history")).toEqual([]);
     expect(reaching("backend")).toEqual([]);
     expect(reaching("/art/")).toEqual([]);
+    expect(reaching("/cache/")).toEqual([]);
     expect(reaching("/sync/")).toEqual([]);
   });
 
   it.each([
     ["art", ["../errors", "../ports", "../system"]],
+    ["cache", ["../errors", "../keys", "../ports", "../queue", "../store", "../system", "../text"]],
     ["sync", ["../errors", "../ports", "../system", "../text"]],
   ])("lets %s reach only %j", (entry, allowed) => {
     const own = sources.filter((path) => path.includes(`/${entry}/`));
