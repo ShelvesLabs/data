@@ -282,6 +282,23 @@ def limited(folder, room):
     return mock.patch.object(records_files, "write_atomic", guarded)
 
 
+class Closed(InFolder):
+    def tearDown(self):
+        self.folder.chmod(0o700)
+        super().tearDown()
+
+    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "every folder opens")
+    def test_a_folder_that_cannot_be_read_never_looks_empty(self):
+        self.records.write("a", 1)
+        methods = DataMethods([str(self.folder)])
+        args = {"folder": str(self.folder), "key": "a"}
+        for mode in (0o000, 0o600):
+            self.folder.chmod(mode)
+            for method in ("data_open", "data_read", "data_measure", "data_list"):
+                with self.subTest(method=method, mode=oct(mode)):
+                    self.assertEqual(getattr(methods, method)(**args).get("code"), "no-access")
+
+
 class Lasting(InFolder):
     def test_a_commit_that_answered_lasts_through_a_power_cut(self):
         """Renames and removals since the folder's last sync may each be lost."""

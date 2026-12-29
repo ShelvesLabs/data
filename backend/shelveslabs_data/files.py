@@ -1,6 +1,7 @@
 """One folder of records, one file per key, each written through a synced temporary file and a
 rename. A file holds its key, the SHA-256 of its text and the text, so a damaged one is caught."""
 
+import errno
 import hashlib
 import io
 import json
@@ -73,6 +74,17 @@ def write_new(path: Path, data: bytes) -> None:
         raise
 
 
+def _is_file(path: Path) -> bool:
+    """As `Path.is_file`, but a folder that cannot be searched fails on every Python: 3.14 takes it
+    for an empty one."""
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except OSError as error:
+        if error.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):
+            return False
+        raise
+
+
 def read_limited(path: Path, limit: int) -> bytes:
     """The first `limit + 1` bytes of a regular file, so a longer one shows. A link is not
     followed."""
@@ -121,7 +133,7 @@ class Records:
     def read(self, key: Any) -> tuple[bool, Any]:
         """Whether the key is there, and its value."""
         path = self.folder / _name(_checked(key))
-        if not path.is_file():
+        if not _is_file(path):
             return False, None
         stored, total, text = _parts(path)
         if stored != key or sha256(text) != total:
@@ -138,7 +150,7 @@ class Records:
         write_atomic(self.folder / _name(key), data)
 
     def has(self, key: str) -> bool:
-        return (self.folder / _name(_checked(key))).is_file()
+        return _is_file(self.folder / _name(_checked(key)))
 
     def stamp(self, key: str) -> Stamp | None:
         """Which file the key has now; None when there is none."""
@@ -171,8 +183,9 @@ class Records:
     def sizes(self) -> dict[str, int]:
         """Each key with the bytes of its text."""
         found = {}
-        for path in sorted(self.folder.glob(f"*{SUFFIX}")):
-            key, _, text = _parts(path)
+        # Listed here: a glob takes a folder it cannot read for an empty one.
+        for name in sorted(os.listdir(self.folder)):
+            key, _, text = _parts(self.folder / name) if name.endswith(SUFFIX) else ("", "", "")
             if key:
                 found[key] = len(text.encode("utf-8"))
         return found
