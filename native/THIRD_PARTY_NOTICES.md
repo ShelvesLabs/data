@@ -488,7 +488,7 @@ DEALINGS IN THE SOFTWARE.
 ## MIT License
 
 Used by:
-- shelveslabs-data 0.1.1
+- shelveslabs-data 0.2.0
 
 ```text
 MIT License

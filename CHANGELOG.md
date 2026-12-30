@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-30
+
+- Pin the settings workflow at v1.2.0 and pass dry-run
+- Sync entry, public data cache and the native file operations
+
 ## 0.1.1 - 2026-12-21
 
 - Pin reusable workflows
