@@ -32,16 +32,84 @@ jobs:
         uv run --locked ruff check
         uv run --locked ruff format --check
 
+  # The crate under native/. Its tests compare files and reads with the backend package, through
+  # the runner's python3.
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-11-15
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+
+      - name: Cache Cargo registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('native/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo package --locked --list
+
+  # The crate built with the oldest Rust its manifest declares.
+  native-msrv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          msrv=$(grep -Po '^rust-version = "\K[^"]+' Cargo.toml)
+          rustup toolchain install "$msrv" --profile minimal
+          cargo "+$msrv" check --locked --all-targets
+
+  # Licenses, advisories and sources of the crate's dependencies, and its notices file kept current.
+  native-deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-11-15
+        with:
+          toolchain: stable
+      - run: cargo install cargo-deny --locked --version 0.20.2
+      - run: cargo deny check advisories licenses bans sources
+      - run: cargo install cargo-about --locked --version 0.9.3 --features cli
+      - run: cargo about generate --config about.toml -o THIRD_PARTY_NOTICES.md about.hbs
+      - run: git diff --exit-code THIRD_PARTY_NOTICES.md
+
   # Required status check: `ci / validate`.
   validate:
     name: ci / validate
-    needs: [node, backend, compliance-backend]
+    needs: [node, backend, native, native-msrv, native-deny, compliance-backend]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - env:
-          RESULTS: ${{ needs.node.result }} ${{ needs.backend.result }} ${{ needs.compliance-backend.result }}
-        run: test "$RESULTS" = "success success success"
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: echo "$RESULTS" | jq -e 'all(. == "success")'
 
   # Required status check: `compliance / validate`.
   compliance:

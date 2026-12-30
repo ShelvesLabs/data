@@ -1,0 +1,55 @@
+[
+  {
+    "key": "settings",
+    "value": {
+      "theme": "dark"
+    },
+    "name": "cde0fb0dec1400c54a0f7e7eafa73624c53e4da2.record",
+    "file": "settings\n0f4f87db4567232a7f1756aa1534ec1314777b39c3bf5209f87cf9739321cddc\n{\"theme\":\"dark\"}"
+  },
+  {
+    "key": "notes:u1:a",
+    "value": {
+      "text": "é中😀 \"quoted\" back\\slash\ttab\nline\u0001 "
+    },
+    "name": "b22d494a3f2756f02ba2cd997297b1e474732640.record",
+    "file": "notes:u1:a\n2d79810930d9d9aed7082507c6958fc62ed996b6ffe4c7b7934105423edd17aa\n{\"text\":\"é中😀 \\\"quoted\\\" back\\\\slash\\ttab\\nline\\u0001 \"}"
+  },
+  {
+    "key": "Cache.v2_x-y:Z",
+    "value": {
+      "half": 1.5,
+      "tiny": 1e-5,
+      "small": 0.0001,
+      "whole": 2.0,
+      "huge": 1e300,
+      "big": 12345678901234567890123,
+      "negative": -7,
+      "third": 0.3333333333333333,
+      "long": 1234567890123456.8
+    },
+    "name": "38ce285153bfe9b8b5c6891db404465957884f4b.record",
+    "file": "Cache.v2_x-y:Z\nf2b1b7806526c7b6bdd898be0bf17e2604fa268557fbe9233a3dd9c7ec1fdaa8\n{\"half\":1.5,\"tiny\":1e-05,\"small\":0.0001,\"whole\":2,\"huge\":1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160,\"big\":12345678901234567890123,\"negative\":-7,\"third\":0.3333333333333333,\"long\":1234567890123456.8}"
+  },
+  {
+    "key": "order",
+    "value": {
+      "b": 1,
+      "a": 2,
+      "2": "two",
+      "1": "one",
+      "nested": {
+        "z": [],
+        "y": {}
+      }
+    },
+    "name": "3eeb7e96e59ce40f9cb1a089daba079fd699f686.record",
+    "file": "order\n0af7dc8fbee812530cbab1c23113445b1cdf0b7f4abfc809a18aa858187065e7\n{\"b\":1,\"a\":2,\"2\":\"two\",\"1\":\"one\",\"nested\":{\"z\":[],\"y\":{}}}"
+  },
+  {
+    "key": "plain",
+    "value": [[], {}, null, true, false, "text", 0],
+    "name": "a116c9ed46d6207734a43317d30fd88f52ac8634.record",
+    "file": "plain\n95f46cf2538a64dc452556b2c04105b979a204cfabe0e361a0d1b5edcaf87e2f\n[[],{},null,true,false,\"text\",0]"
+  }
+]

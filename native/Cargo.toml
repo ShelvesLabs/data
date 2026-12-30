@@ -1,0 +1,50 @@
+[package]
+name = "shelveslabs-data"
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.88"
+description = "Backend side of @shelveslabs/data: records, commits, snapshots, backups and methods"
+license = "MIT"
+authors = ["Jonathan Santos"]
+repository = "https://github.com/shelveslabs/data"
+readme = "README.md"
+keywords = ["storage", "backup", "journal", "atomic", "snapshots"]
+categories = ["filesystem", "encoding"]
+include = [
+    "/src",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/README.md",
+    "/LICENSE",
+    "/THIRD_PARTY_NOTICES.md",
+]
+
+[lib]
+name = "shelveslabs_data"
+path = "src/lib.rs"
+
+[dependencies]
+# Numbers keep their text and objects their order, so a value is written back as it was read.
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+indexmap = "2"
+sha2 = "0.11"
+base64 = "0.23"
+getrandom = "0.4"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+
+# Opening without following a link and syncing a folder, through safe wrappers.
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["fs"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+cognitive_complexity = "deny"
+uninlined_format_args = "warn"

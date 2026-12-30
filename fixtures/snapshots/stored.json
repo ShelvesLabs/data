@@ -1,0 +1,121 @@
+[
+  {
+    "name": "deflated",
+    "stored": {
+      "deflated": "eJylksFu1DAQhl9l5XPa2o6dOHvjHRAHmh7G9rgJzSZR7LSU1Uo8BjfOHLhz51V4AB6ByS7bbqVFAhHn4BnPjL/5PVuGfZpajGy9ZX5w84bseNUPCePluzj0bM2utzUD54a5TzVb12zuIcb2tkdfs6xmrd97e7G3JrxvYzv05BNkzqOHhP7VkmkKxZeP3PfQzUguqpzw/aFsaKdIu91yjNOxxi77u9vlf94e0Q29z1YPbWpWsEpg6/oMzQ3LTmSKmFLb375Q6t8RGtzgnsHDdLeqa+qmvW3Ssqnr/vuXH9++/vz86WNdz5QrzjM1bUzD9Hg1dvCI/onnhoLZBvo2YEzLE7thM3aYkK3TNGPG3IQHPIoWVckvuLjg8jXn6/1/STe+XVqGBNQsTcn1liSn4GPrdDhCasjzJ1kyksQNk4+LICw2IHVB4VY5F4wxwrlSFEGI4I1XusJgvfayDBVXRpS5KUslg5ICtK9Czn3IZSEtp7qx/UCNCE5lf+txGJgD4X6Gz+GdDPcJmzxhK9EsDEqW3NFSuc5V4EHooii1qZwsVEERKqAtwGnwyBHAeK9LqWVhn9ikNGfZDs/0DHfu+U7Y+AmbCjp3HoRx0gIQXa6VtTpUkKOzqNELCVZ5g0JYMGXuJIkrCiG5tJXSz2wvyG4yFoZpA8sgxAa7e4wd2Hhhwd3NIzuevnnKIPZp8LNbEmBcIqIbRlysriPrgeaKMqY7ts53u1+RbWlq"
+    },
+    "read": {
+      "capture": true
+    }
+  },
+  {
+    "name": "plain",
+    "stored": {
+      "manifest": {
+        "format": "shelveslabs-backup",
+        "formatVersion": 1,
+        "product": "app",
+        "createdAt": "1970-01-02T00:00:00.000Z",
+        "scope": "all",
+        "complete": true,
+        "watermark": 3,
+        "datasets": [
+          {
+            "id": "settings",
+            "version": 1,
+            "path": "documents/settings.json",
+            "size": 101,
+            "sha256": "b4ccf8881cc716f11fd8d459efbd5d27f904817387742f421a5d9f30df3262b0",
+            "records": 1
+          },
+          {
+            "id": "notes",
+            "version": 1,
+            "path": "documents/notes.json",
+            "size": 228,
+            "sha256": "7e8d5d24270c0c043534f0f15667589c26468d54feb6ac5ade0eaa8dd572526b",
+            "records": 2
+          },
+          {
+            "id": "played",
+            "version": 1,
+            "path": "history/played.json",
+            "size": 2,
+            "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "records": 0
+          }
+        ]
+      },
+      "entries": {
+        "documents/settings.json": "[{\"revision\":1,\"updatedAt\":86400000,\"value\":{\"theme\":\"dark \\\"night\\\"\\né中😀\\u0001\"},\"version\":1}]",
+        "documents/notes.json": "[{\"account\":\"unassigned\",\"id\":\"n1\",\"revision\":1,\"updatedAt\":86400000,\"value\":{\"text\":\"first\"},\"version\":1},{\"account\":\"unassigned\",\"id\":\"n2\",\"revision\":1,\"updatedAt\":86400000,\"value\":{\"text\":\"second, with a tab\\t\"},\"version\":1}]",
+        "history/played.json": "[]"
+      }
+    },
+    "read": {
+      "capture": true
+    }
+  },
+  {
+    "name": "not-base64",
+    "stored": {
+      "deflated": "%%%%"
+    },
+    "read": {
+      "code": "corrupt",
+      "params": {
+        "id": "s1"
+      }
+    }
+  },
+  {
+    "name": "cut",
+    "stored": {
+      "deflated": "eJylksFu1DAQhl9l5XPa2o6dOHvjHRAHmh7G9rgJzSZR7LSU1Uo8Bg=="
+    },
+    "read": {
+      "code": "corrupt",
+      "params": {
+        "id": "s1"
+      }
+    }
+  },
+  {
+    "name": "not-a-capture",
+    "stored": {
+      "deflated": "eJyrVspNzMtMSy0uUbIyrAUAJsQE/w=="
+    },
+    "read": {
+      "code": "corrupt",
+      "params": {
+        "id": "s1"
+      }
+    }
+  },
+  {
+    "name": "other-product",
+    "stored": {
+      "deflated": "eJylksFy0zAQhl8lo7PTSrJky7nxDgwH6h5W0qo2deyMJaeUTGZ4DG6cOXDnzqvwADwC64S06UyYgcHyQbvaXX37a3cM+zS2GNlqx/zgpjXZ8bofEsard3Ho2Yrd7GoGzg1Tn2q2qtnUQ4ztXY++ZlnNWn/w9uJgjbhtYzv05BNkThsPCf2rOdMUis8fubfQTUguqpzw/bFsaMdIu/18jOOpxj77u9vlf94e0Q29zxYPbWoWsEhg6/oCzS3LzmSKmFLb371Q6t8RGlzjgcHDeL+oa+qmvWvSvKnr/vuXH9++/vz86WNdT5QrLjM1bUzD+Hi96eAR/RPPLQWzNfRtwJjmJ3bDetNhQrZK44QZcyMe8ShaVCVfcrHk8jXnq8N/RTe+nVuGBNQsTcnNjiSn4FPrdLiB1JDnT7JkJIkbRh9nQVhsQOqCwq1yLhhjhHOlKIIQwRuvdIXBeu1lGSqujChzU5ZKBiUFaF+FnPuQy0JaTnVj+4EaEZzK/tbjODBHwsMMX8I7G+4zNnnGVqKZGZQsuaOlcp2rwIPQRVFqUzlZqIIiVEBbgNPgkSOA8V6XUsvCPrFJaS6yHZ/pGe7S852x8TM2FXTuPAjjpAUgulwra3WoIEdnUaMXEqzyBoWwYMrcSRJXFEJyaSuln9lekN1mLAzjGuZBiA12W4wd2Li04O6nDTudvnnKIPZx8JObEwaa4XEu7IYNVWbQdWQ90GRRznjPVvl+/wts+WpL"
+    },
+    "read": {
+      "code": "corrupt",
+      "params": {
+        "id": "s1",
+        "code": "wrong-product"
+      }
+    }
+  },
+  {
+    "name": "checksum",
+    "stored": {
+      "deflated": "eJylksFu1DAQhl9l5XPa2o6dOHvjHRAHmh7G9rgJzSZR7LSU1Uo8BjfOHLhz51V4AB6ByS7bbqVFAhHn4BnPjL/5PVuGfZpajGy9ZX5w84bseNUPCePluzj0bM2utzUD54a5TzVb12zuIcb2tkdfs6xmrd97e7G3JrxvYzv05BNkzqOHhP7VkmkKxZeP3PfQzUguqpzw/aFsaKdIu91yjNOxxi77u9vlf94e0Q29z1YPbWpWsEpg6/oMzQ3LTmSKmFLb375Q6t8RGtzgnsHDdLeqa+qmvW3Ssqnr/vuXH9++/vz86WNdz5QrzjM1bUzD9Hg1dvCI/olndUPRbAN9GzCm5Y3dsBk7TMjWaZoxY27CAx+Fi6rkF1xccPma8/X+v6Qr3y49QwLqlsbkekuaU/CxdzocITXk+ZMuGWnihsnHRREWG5C6oHCrnAvGGOFcKYogRPDGK11hsF57WYaKKyPK3JSlkkFJAdpXIec+5LKQllPd2H6gRgSnsr8FOUzMgXA/xOfwTqb7hE2esJVoFgYlS+5oqVznKvAgdFGU2lROFqqgCBXQFuA0eOQIYLzXpdSysE9sUpqzbId3eoY7934nbPyETQWdOw/COGkBiC7XylodKsjRWdTohQSrvEEhLJgyd5LEFYWQXNpK6We2F2Q3GQvDtIFlEGKD3T3GDmy8sODu5pEdT988ZRD7NPjZLQkwLhHRDSMuVteR9UBzRRnTHVvnu90vhSRpig=="
+    },
+    "read": {
+      "code": "corrupt",
+      "params": {
+        "id": "s1",
+        "code": "checksum"
+      }
+    }
+  }
+]

@@ -234,6 +234,16 @@ writes fail when the test says so, art ports in memory (`memoryArtPorts`) whose 
 fail on demand, and a copy transport in memory (`memoryCopyTransport`) whose calls a test holds,
 fails or alters.
 
+## Rust crate
+
+`native/` holds the crate `shelveslabs-data`, the same backend side in Rust for a backend without
+Python: records, journaled commits and their recovery, snapshots with their rotation, backup files
+read within limits, and the `data_*` methods with the datasets they use. It writes the same files,
+reads the same values and gives the same answers as the Python package, so either can open a
+folder the other wrote, one at a time; the Python package stays what the npm tarball ships. A
+release build strips local paths with
+`RUSTFLAGS="--remap-path-prefix=$HOME=~" cargo build --release`.
+
 ## Development
 
 ```bash
@@ -241,7 +251,14 @@ pnpm install
 pnpm check        # format, types, lint, tests with coverage, backend tests
 pnpm build
 pnpm check:pack   # package lint, type resolution, entry sizes and the packed package
+cd native && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cargo deny check advisories licenses bans sources
+cargo about generate --config about.toml -o THIRD_PARTY_NOTICES.md about.hbs
 ```
+
+The crate's tests compare its files, reads and answers with the Python package's, through `python3`
+or `$DATA_PYTHON`. Its oldest supported Rust is the manifest's `rust-version`, and
+`THIRD_PARTY_NOTICES.md`, shipped in the crate, lists the licenses of the crates it compiles in.
 
 Contributing, releases and security reports follow the organization's
 [defaults](https://github.com/shelveslabs/.github).
