@@ -246,6 +246,52 @@ describe("a request that never answers", () => {
     expect((await second.arriving).size).toBe(0);
   });
 
+  it("does not put a late answer over that of a later request", async () => {
+    const { open, timers, clock } = start();
+    const { space } = open({ answerWithin: 60_000 });
+    const asked = clock.now();
+    let answer: (given: [string, string][]) => void = () => undefined;
+    await space.load(["a", "b"], () => new Promise((resolve) => (answer = resolve)));
+    clock.advance(60_000);
+    await timers.advance(60_000);
+    const { arriving } = await space.load(["a"], async () => [["a", "second"]]);
+    await arriving;
+    clock.advance(1000);
+    answer([
+      ["a", "first"],
+      ["b", "first"],
+    ]);
+    await vi.waitFor(() => expect(space.get("b")).toMatchObject({ value: "first", at: asked }));
+    expect(space.get("a")?.value).toBe("second");
+  });
+
+  it("goes by the order of the requests when the clock went back between them", async () => {
+    const { open, timers, clock } = start();
+    const { space } = open({ answerWithin: 60_000 });
+    let answer: (given: [string, string][]) => void = () => undefined;
+    await space.load(["a", "b"], () => new Promise((resolve) => (answer = resolve)));
+    await timers.advance(60_000);
+    clock.advance(-DAY);
+    await (await space.load(["a"], async () => [["a", "second"]])).arriving;
+    clock.advance(2 * DAY);
+    answer([
+      ["a", "first"],
+      ["b", "first"],
+    ]);
+    await vi.waitFor(() => expect(space.get("b")?.value).toBe("first"));
+    expect(space.get("a")?.value).toBe("second");
+  });
+
+  it("is let go at the end, with every timer", async () => {
+    const { cache, space, timers } = start();
+    const { arriving } = await space.load(["a"], () => new Promise(() => undefined));
+    void cache.clear();
+    space.put([["b", "x"]]);
+    await cache.end();
+    expect(timers.due.size).toBe(0);
+    expect((await arriving).size).toBe(0);
+  });
+
   it("leaves no timer behind once answered", async () => {
     const { space, timers } = start();
     const { arriving } = await space.load(["a"], async () => []);
@@ -623,6 +669,14 @@ describe("mistakes in the calling code", () => {
   ])("refuses a space with %j", (wrong, code) => {
     const { cache } = start();
     expect(() => cache.space({ ...tags, name: "other", ...wrong })).toThrow(code);
+  });
+
+  it("takes an option given as undefined as left out", async () => {
+    const { open, clock } = start();
+    const { space } = open({ keptFor: undefined, maxBytes: undefined, answerWithin: undefined });
+    space.put([["a", "x"]]);
+    clock.advance(9999 * DAY);
+    expect(space.get("a")?.value).toBe("x");
   });
 
   it("refuses a bad delay, and writes by the system's timer without one", async () => {

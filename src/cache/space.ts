@@ -30,7 +30,7 @@ export interface SpaceOptions<T> {
   readonly maxBytes?: number;
   /**
    * How long a load keeps its keys to itself, in milliseconds. After it they may be asked for
-   * again; an answer that comes later is still kept. 5 minutes when left out.
+   * again; an answer that comes later is still kept, unless newer data came. 5 minutes when left out.
    */
   readonly answerWithin?: number;
 }
@@ -112,6 +112,8 @@ export interface Place {
 export interface Keeping {
   /** Writes the changed pages; with `expire`, looks for entries to remove even without a change. */
   write(expire?: boolean): Promise<Outcome>;
+  /** Ends the wait for every request under way. */
+  release(): void;
   /** Lets go of every entry in memory. */
   empty(): void;
   /** Marks every entry to be written again, after the store lost its pages. */
@@ -122,6 +124,8 @@ interface Held<T> {
   readonly page: number;
   readonly at: number;
   readonly value: T;
+  /** The request it came from, when it came from a load. */
+  readonly request?: number;
   bytes?: number;
 }
 
@@ -136,12 +140,8 @@ const LIMITS = [
 const within = (value: number, most: number) => value > 0 && value <= most;
 
 function checked<T>(options: SpaceOptions<T>): Required<SpaceOptions<T>> {
-  const full = {
-    keptFor: Number.POSITIVE_INFINITY,
-    maxBytes: MIB,
-    answerWithin: 5 * MINUTE,
-    ...options,
-  };
+  const { keptFor = Number.POSITIVE_INFINITY, maxBytes = MIB, answerWithin = 5 * MINUTE } = options;
+  const full = { ...options, keptFor, maxBytes, answerWithin };
   if (!isSegment(full.name)) throw new DataError("invalid-key", { space: full.name });
   if (!Number.isSafeInteger(full.version)) throw new DataError("bad-value", { limit: "version" });
   for (const [limit, most] of LIMITS) {
@@ -162,6 +162,8 @@ export class Space<T> implements CacheSpace<T>, Keeping {
   private readonly asking = new Map<string, Promise<void>>();
   private reading: Promise<void> | undefined;
   private emptied = 0;
+  private requests = 0;
+  private readonly waiting = new Set<() => void>();
 
   constructor(
     options: SpaceOptions<T>,
@@ -200,10 +202,14 @@ export class Space<T> implements CacheSpace<T>, Keeping {
   }
 
   put(entries: Iterable<readonly [string, T]>, at = this.place.now()): void {
+    this.take(entries, at);
+  }
+
+  private take(entries: Iterable<readonly [string, T]>, at: number, request?: number): void {
     if (this.place.ended()) return;
     const now = this.place.now();
     const time = Number.isFinite(at) ? Math.min(at, now) : now;
-    for (const [key, value] of entries) this.keep(key, value, time);
+    for (const [key, value] of entries) this.keep(key, value, time, request);
   }
 
   async write(expire = false): Promise<Outcome> {
@@ -213,6 +219,10 @@ export class Space<T> implements CacheSpace<T>, Keeping {
     const outcomes: Outcome[] = [];
     for (const page of [...this.dirty]) outcomes.push(await this.writePage(page));
     return firstFailure(outcomes);
+  }
+
+  release(): void {
+    for (const stop of this.waiting) stop();
   }
 
   empty(): void {
@@ -260,19 +270,22 @@ export class Space<T> implements CacheSpace<T>, Keeping {
     return this.place.now() - held.at > this.options.keptFor;
   }
 
-  // Whether what is held stays over data of this time. A time still to come is a wrong clock's,
-  // and stands in nobody's way.
-  private outdates(key: string, at: number): boolean {
+  // Whether what is held stays over other data: of two requests the later one's, whatever the clock
+  // did between them, and otherwise the newer. A time still to come is a wrong clock's, and stands
+  // in nobody's way.
+  private outdates(key: string, at: number, request?: number): boolean {
     const held = this.entries.get(key);
-    return held !== undefined && held.at > at && held.at <= this.place.now();
+    if (!held) return false;
+    if (request && held.request) return held.request > request;
+    return held.at > at && held.at <= this.place.now();
   }
 
-  private keep(key: string, value: T, at: number): void {
-    if (this.outdates(key, at)) return;
+  private keep(key: string, value: T, at: number, request?: number): void {
+    if (this.outdates(key, at, request)) return;
     // The store's own form of it, so a read gives now what it will give after the next start.
     const held = this.entryOf(key, at, () => storable(value));
     if (!held || storable(key) !== key) return;
-    this.use(key, held);
+    this.use(key, { ...held, request });
     this.dirty.add(held.page);
     this.place.changed();
   }
@@ -285,9 +298,13 @@ export class Space<T> implements CacheSpace<T>, Keeping {
   }
 
   private request(keys: readonly string[], ask: CacheAsk<T>): void {
+    // Its data is of when it was asked for, so a late answer never covers a later one.
+    const asked = this.place.now();
+    this.requests += 1;
+    const request = this.requests;
     const answer = Promise.resolve(keys)
       .then(ask)
-      .then((given) => this.put(given))
+      .then((given) => this.take(given, asked, request))
       .catch(() => undefined);
     const ended = this.inTime(answer).then(() => {
       for (const key of keys) this.asking.delete(key);
@@ -297,11 +314,14 @@ export class Space<T> implements CacheSpace<T>, Keeping {
 
   private inTime(answer: Promise<void>): Promise<void> {
     return new Promise((resolve) => {
-      const cancel = this.place.schedule(resolve, this.options.answerWithin);
-      void answer.then(() => {
+      const stop = () => {
         cancel();
+        this.waiting.delete(stop);
         resolve();
-      });
+      };
+      const cancel = this.place.schedule(stop, this.options.answerWithin);
+      this.waiting.add(stop);
+      void answer.then(stop);
     });
   }
 

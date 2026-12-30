@@ -68,7 +68,8 @@ export interface DataCache {
    * when idle, once all of them are.
    */
   expire(): Promise<Outcome>;
-  /** Writes what waits and stops: from the call on, the spaces give and keep nothing. */
+  /** Writes what waits and stops: from the call on, the spaces give and keep nothing, and
+   *  every load still waiting settles. */
   end(): Promise<Outcome>;
 }
 
@@ -115,7 +116,7 @@ class SpaceKeeper implements DataCache, Place {
   }
 
   changed(): void {
-    this.cancel ??= this.schedule(() => void this.save(), this.delay);
+    if (!this.stopped) this.cancel ??= this.schedule(() => void this.save(), this.delay);
   }
 
   space<T>(options: SpaceOptions<T>): CacheSpace<T> {
@@ -162,6 +163,7 @@ class SpaceKeeper implements DataCache, Place {
 
   async end(): Promise<Outcome> {
     this.stopped = true;
+    for (const keeping of this.declared.values()) keeping.release();
     const outcome = await this.save();
     for (const keeping of this.declared.values()) keeping.empty();
     return outcome;
