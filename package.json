@@ -1,6 +1,6 @@
 {
   "name": "@shelveslabs/data",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Local data for plugins: stores over a key-value port or files, datasets with a scope and a durability, versioned documents and collections, journaled transactions, migrations, quotas, a bounded cache of public data, another of remote images and the merge of what two devices keep.",
   "type": "module",
   "main": "./dist/index.cjs",
