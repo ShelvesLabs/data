@@ -1,4 +1,4 @@
-import type { Clock, Random } from "./ports";
+import type { Clock, Random, Schedule } from "./ports";
 
 /** The system's clock and time zone: the one place the library reads them. */
 export function systemClock(): Clock {
@@ -58,3 +58,16 @@ export function systemRandom(): Random {
   const { crypto } = globalThis as unknown as { crypto: Crypto };
   return (size) => crypto.getRandomValues(new Uint8Array(size));
 }
+
+interface Timers {
+  setTimeout(run: () => void, delay: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+const timers = globalThis as unknown as Timers;
+
+/** The platform's timer. */
+export const systemSchedule: Schedule = (run, delay) => {
+  const handle = timers.setTimeout(run, delay);
+  return () => timers.clearTimeout(handle);
+};

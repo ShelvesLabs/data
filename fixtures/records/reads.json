@@ -1,0 +1,72 @@
+{
+  "files": [
+    {
+      "key": "settings",
+      "file": "settings\r\n0f4f87db4567232a7f1756aa1534ec1314777b39c3bf5209f87cf9739321cddc\r\n{\"theme\":\"dark\"}",
+      "read": {
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "name": "cde0fb0dec1400c54a0f7e7eafa73624c53e4da2.record"
+    },
+    {
+      "key": "lone",
+      "file": "lone\r0f4f87db4567232a7f1756aa1534ec1314777b39c3bf5209f87cf9739321cddc\r{\"theme\":\"dark\"}",
+      "read": {
+        "value": {
+          "theme": "dark"
+        }
+      },
+      "name": "86c0173f4f9cb6988a9847caa91f75dfff44fcd5.record"
+    },
+    {
+      "key": "sum",
+      "file": "sum\n0000000000000000000000000000000000000000000000000000000000000000\n{\"theme\":\"dark\"}",
+      "read": {
+        "code": "corrupt"
+      },
+      "name": "09f5ffef28309853265c4a98d0e56e1be522b6b4.record"
+    },
+    {
+      "key": "moved",
+      "file": "other\n0f4f87db4567232a7f1756aa1534ec1314777b39c3bf5209f87cf9739321cddc\n{\"theme\":\"dark\"}",
+      "read": {
+        "code": "corrupt"
+      },
+      "name": "5edd1832df25e2f1a72585c0ee55c1e585e7f490.record"
+    },
+    {
+      "key": "text",
+      "file": "text\n92072df399cb74703f8e86f450d552bc0bb01eeeb98a90985a1b7772c8fd0016\n{not json",
+      "read": {
+        "code": "corrupt"
+      },
+      "name": "982d9e3eb996f559e633f4d194def3761d909f5a.record"
+    },
+    {
+      "key": "short",
+      "file": "short\n0f4f87db4567232a7f1756aa1534ec1314777b39c3bf5209f87cf9739321cddc",
+      "read": {
+        "code": "corrupt"
+      },
+      "name": "f9b0078b5df596d2ea19010c001bbd009e651de2.record"
+    },
+    {
+      "key": "mark",
+      "file": "﻿mark\n0f4f87db4567232a7f1756aa1534ec1314777b39c3bf5209f87cf9739321cddc\n{\"theme\":\"dark\"}",
+      "read": {
+        "code": "corrupt"
+      },
+      "name": "6201eb4dccc956cc4fa3a78dca0c2888177ec52e.record"
+    }
+  ],
+  "sizes": {
+    "sum": 16,
+    "other": 16,
+    "﻿mark": 16,
+    "lone": 16,
+    "text": 9,
+    "settings": 16
+  }
+}

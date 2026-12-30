@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from shelveslabs_data import PROTOCOL, DataMethods, __version__
+from shelveslabs_data.archive import FILE
 
 from .shared import fixture_json
 
@@ -21,6 +22,16 @@ class Methods(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._root.cleanup()
+
+    def export(self, name, capture=None, container="text"):
+        return self.methods.data_export(
+            folder=self.folder, name=name, capture=capture or self.capture, container=container
+        )
+
+    def read(self, name, **more):
+        return self.methods.data_backup_read(
+            folder=self.folder, name=name, products=["app"], **more
+        )
 
     def test_answers_its_protocol_and_version(self):
         answer = self.methods.data_protocol()
@@ -67,15 +78,59 @@ class Methods(unittest.TestCase):
                 read = self.methods.data_backup_read(**file, products=["app"])
                 self.assertEqual(read, {"ok": True, "capture": self.capture})
 
-    def test_keeps_the_earlier_export_when_the_rename_fails(self):
-        file = {"folder": self.folder, "name": "notes.slvault"}
-        self.methods.data_export(**file, capture=self.capture, container="text")
-        before = (Path(self.folder) / "notes.slvault").read_bytes()
+    def test_never_writes_over_a_name_that_exists(self):
+        folder = Path(self.folder)
+        self.export("notes.slvault")
+        before = (folder / "notes.slvault").read_bytes()
+        (folder / "folder.slvault").mkdir()
+        (folder / "link.slvault").symlink_to(folder / "nowhere")
+        for name in ("notes.slvault", "folder.slvault", "link.slvault"):
+            with self.subTest(name=name):
+                params = {"path": name, "reason": "exists"}
+                refused = {"ok": False, "code": "bad-path", "params": params}
+                self.assertEqual(self.export(name, container="archive"), refused)
+        self.assertEqual((folder / "notes.slvault").read_bytes(), before)
+        self.assertFalse((folder / "nowhere").exists())
+
+    def test_leaves_nothing_under_the_name_when_an_export_fails(self):
         full = OSError(errno.ENOSPC, "full")
         with mock.patch("os.replace", side_effect=full):
-            answer = self.methods.data_export(**file, capture=self.capture, container="archive")
+            answer = self.export("notes.slvault")
         self.assertEqual(answer, {"ok": False, "code": "no-space", "params": {}})
-        self.assertEqual((Path(self.folder) / "notes.slvault").read_bytes(), before)
+        entries = {path: text + " " for path, text in self.capture["entries"].items()}
+        answer = self.export("notes.slvault", {**self.capture, "entries": entries})
+        self.assertEqual(answer["code"], "checksum")
+        self.assertEqual(list(Path(self.folder).iterdir()), [])
+        self.assertTrue(self.export("notes.slvault")["ok"])
+
+    def test_reads_a_regular_file_only_and_follows_no_link(self):
+        folder = Path(self.folder)
+        self.export("notes.slvault")
+        (folder / "link.slvault").symlink_to(folder / "notes.slvault")
+        (folder / "folder.slvault").mkdir()
+        reasons = {"link.slvault": "link", "folder.slvault": "not-a-file"}
+        for name, reason in reasons.items():
+            with self.subTest(name=name):
+                params = {"path": name, "reason": reason}
+                refused = {"ok": False, "code": "bad-path", "params": params}
+                self.assertEqual(self.read(name), refused)
+        self.assertTrue(self.read("notes.slvault")["ok"])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "the system has no named pipes")
+    def test_refuses_a_named_pipe_at_once(self):
+        self.export("notes.slvault")
+        os.mkfifo(os.path.join(self.folder, "pipe.slvault"))
+        params = {"path": "pipe.slvault", "reason": "not-a-file"}
+        refused = {"ok": False, "code": "bad-path", "params": params}
+        self.assertEqual(self.read("pipe.slvault"), refused)
+
+    def test_reads_up_to_its_own_limit_whatever_the_caller_asks(self):
+        self.export("notes.slvault")
+        with open(os.path.join(self.folder, "long.slvault"), "wb") as file:
+            file.truncate(2 * FILE)
+        answer = self.read("long.slvault", maxBytes=4 * FILE)
+        self.assertEqual(answer, {"ok": False, "code": "too-large", "params": {"size": FILE + 1}})
+        self.assertTrue(self.read("notes.slvault", maxBytes=4 * FILE)["ok"])
 
     def test_refuses_bad_names_captures_and_files(self):
         m, folder = self.methods, self.folder

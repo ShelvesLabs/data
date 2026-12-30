@@ -71,6 +71,24 @@ describe("the backend client", () => {
     }
   });
 
+  it("never writes over a backup file that is there", async () => {
+    const backend = unwrap(await openBackend(memoryBackend({ datasets: [settings, notes] }).call));
+    const { data } = await openData({ store: backend.store("/data/notes"), product: "app" });
+    data.registerDataset(settings);
+    await data.writeDocument(settings, { theme: "dark" });
+    const first = unwrap(await data.capture());
+    unwrap(await backend.exportBackup(first, file, "text"));
+    await data.writeDocument(settings, { theme: "light" });
+    const second = unwrap(await data.capture());
+    expect(await backend.exportBackup(second, file, "text")).toEqual({
+      ok: false,
+      code: "bad-path",
+      params: { path: "notes.slvault", reason: "exists" },
+    });
+    expect(unwrap(await backend.readBackup(file, { products: ["app"] }))).toEqual(first);
+    unwrap(await backend.exportBackup(second, { ...file, name: "later.slvault" }, "text"));
+  });
+
   it("answers the backend's failure for an export and a missing file", async () => {
     const backend = unwrap(await openBackend(memoryBackend({ datasets: [settings, notes] }).call));
     const broken = { manifest: { product: "app" }, entries: {} } as never;

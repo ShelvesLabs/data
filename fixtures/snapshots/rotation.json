@@ -1,0 +1,142 @@
+[
+  {
+    "index": [
+      {
+        "id": "s0",
+        "kind": "automatic"
+      },
+      {
+        "id": "s1",
+        "kind": "automatic"
+      },
+      {
+        "id": "s2",
+        "kind": "automatic"
+      },
+      {
+        "id": "s3",
+        "kind": "automatic"
+      },
+      {
+        "id": "s4",
+        "kind": "automatic"
+      },
+      {
+        "id": "s5",
+        "kind": "automatic"
+      }
+    ],
+    "kept": ["s0", "s1", "s2", "s3", "s4"],
+    "dropped": ["s5"]
+  },
+  {
+    "index": [
+      {
+        "id": "s0",
+        "kind": "manual"
+      },
+      {
+        "id": "s1",
+        "kind": "automatic"
+      },
+      {
+        "id": "s2",
+        "kind": "automatic"
+      },
+      {
+        "id": "s3",
+        "kind": "manual"
+      },
+      {
+        "id": "s4",
+        "kind": "automatic"
+      },
+      {
+        "id": "s5",
+        "kind": "automatic"
+      },
+      {
+        "id": "s6",
+        "kind": "automatic"
+      },
+      {
+        "id": "s7",
+        "kind": "automatic"
+      },
+      {
+        "id": "s8",
+        "kind": "manual"
+      }
+    ],
+    "kept": ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s8"],
+    "dropped": ["s7"]
+  },
+  {
+    "index": [
+      {
+        "id": "s0",
+        "kind": "pre-import"
+      },
+      {
+        "id": "s1",
+        "kind": "automatic"
+      },
+      {
+        "id": "s2",
+        "kind": "manual"
+      },
+      {
+        "id": "s3",
+        "kind": "automatic"
+      },
+      {
+        "id": "s4",
+        "kind": "pre-restore"
+      },
+      {
+        "id": "s5",
+        "kind": "automatic"
+      },
+      {
+        "id": "s6",
+        "kind": "automatic"
+      }
+    ],
+    "kept": ["s0", "s1", "s2", "s3", "s4", "s5"],
+    "dropped": ["s6"]
+  },
+  {
+    "index": [
+      {
+        "id": "s0",
+        "kind": "manual"
+      },
+      {
+        "id": "s1",
+        "kind": "manual"
+      },
+      {
+        "id": "s2",
+        "kind": "manual"
+      },
+      {
+        "id": "s3",
+        "kind": "manual"
+      },
+      {
+        "id": "s4",
+        "kind": "manual"
+      },
+      {
+        "id": "s5",
+        "kind": "manual"
+      },
+      {
+        "id": "s6",
+        "kind": "manual"
+      }
+    ],
+    "kept": ["s0", "s1", "s2", "s3", "s4", "s5", "s6"],
+    "dropped": []
+  }
+]

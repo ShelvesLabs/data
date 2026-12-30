@@ -97,4 +97,34 @@ describe("the system's ports", () => {
     expect(ports?.boxes).toBe(boxes);
     expect(ports?.later).toBeUndefined();
   });
+
+  it("are another page's when given one, each function called on it", async () => {
+    const calls: string[] = [];
+    const called = (name: string, on: unknown) => calls.push(`${name} ${on === page}`);
+    const page = {
+      fetch(this: unknown) {
+        called("fetch", this);
+        return Promise.resolve({ ok: false });
+      },
+      URL: { createObjectURL: vi.fn(), revokeObjectURL: vi.fn() },
+      Response: class {
+        readonly from = "page";
+      },
+      caches: { open: vi.fn(), delete: vi.fn() },
+      setTimeout(this: unknown) {
+        called("setTimeout", this);
+      },
+    };
+    const ports = systemArtPorts(page);
+    await ports?.fetch("https://a.example.com/1.png", { credentials: "omit" });
+    ports?.later?.(() => undefined, 5);
+    expect(calls).toEqual(["fetch true", "setTimeout true"]);
+    expect(ports?.urls).toBe(page.URL);
+    expect(ports?.boxes).toBe(page.caches);
+    expect(ports?.respond({ size: 1, type: "image/png" }, {})).toMatchObject({ from: "page" });
+  });
+
+  it("are absent for a page without them", () => {
+    expect(systemArtPorts({})).toBeUndefined();
+  });
 });

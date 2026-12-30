@@ -1,0 +1,424 @@
+{
+  "entries": [
+    {
+      "name": "ids on one side, on the other and on both",
+      "a": [
+        {
+          "id": "bread",
+          "title": "Rye",
+          "updatedAt": 30
+        },
+        {
+          "id": "soup",
+          "title": "Leek",
+          "updatedAt": 10
+        },
+        {
+          "id": "cake",
+          "title": "Plum",
+          "updatedAt": 5
+        }
+      ],
+      "b": [
+        {
+          "id": "soup",
+          "title": "Leek and potato",
+          "updatedAt": 20
+        },
+        {
+          "id": "bread",
+          "title": "White",
+          "updatedAt": 20
+        },
+        {
+          "id": "tea",
+          "title": "Mint",
+          "updatedAt": 7
+        }
+      ],
+      "merged": [
+        {
+          "id": "bread",
+          "title": "Rye",
+          "updatedAt": 30
+        },
+        {
+          "id": "cake",
+          "title": "Plum",
+          "updatedAt": 5
+        },
+        {
+          "id": "soup",
+          "title": "Leek and potato",
+          "updatedAt": 20
+        },
+        {
+          "id": "tea",
+          "title": "Mint",
+          "updatedAt": 7
+        }
+      ]
+    },
+    {
+      "name": "an entry with a clock over one without",
+      "a": [
+        {
+          "id": "soup",
+          "title": "Leek"
+        },
+        {
+          "id": "tea",
+          "title": "Mint",
+          "updatedAt": "yesterday"
+        }
+      ],
+      "b": [
+        {
+          "id": "soup",
+          "title": "Onion",
+          "updatedAt": 1
+        },
+        {
+          "id": "tea",
+          "title": "Black",
+          "updatedAt": 1
+        }
+      ],
+      "merged": [
+        {
+          "id": "soup",
+          "title": "Onion",
+          "updatedAt": 1
+        },
+        {
+          "id": "tea",
+          "title": "Black",
+          "updatedAt": 1
+        }
+      ]
+    },
+    {
+      "name": "an empty side",
+      "a": [],
+      "b": [
+        {
+          "id": "tea",
+          "title": "Mint"
+        },
+        {
+          "id": "bread",
+          "title": "Rye",
+          "updatedAt": 30
+        }
+      ],
+      "merged": [
+        {
+          "id": "bread",
+          "title": "Rye",
+          "updatedAt": 30
+        },
+        {
+          "id": "tea",
+          "title": "Mint"
+        }
+      ]
+    },
+    {
+      "name": "two empty sides",
+      "a": [],
+      "b": [],
+      "merged": []
+    },
+    {
+      "name": "equal clocks by the greater sorted text",
+      "a": [
+        {
+          "id": "soup",
+          "title": "Leek",
+          "updatedAt": 10
+        },
+        {
+          "id": "tea",
+          "updatedAt": 3,
+          "cups": {
+            "small": 2,
+            "big": 1
+          }
+        }
+      ],
+      "b": [
+        {
+          "id": "soup",
+          "title": "Onion",
+          "updatedAt": 10
+        },
+        {
+          "id": "tea",
+          "updatedAt": 3,
+          "cups": {
+            "big": 2,
+            "small": 1
+          }
+        }
+      ],
+      "merged": [
+        {
+          "id": "soup",
+          "title": "Onion",
+          "updatedAt": 10
+        },
+        {
+          "id": "tea",
+          "updatedAt": 3,
+          "cups": {
+            "big": 2,
+            "small": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "tombstones older than, equal to and newer than the change",
+      "a": [
+        {
+          "id": "bread",
+          "updatedAt": 30
+        },
+        {
+          "id": "cake",
+          "updatedAt": 20
+        },
+        {
+          "id": "soup",
+          "updatedAt": 10
+        }
+      ],
+      "b": [
+        {
+          "id": "tea"
+        },
+        {
+          "id": "water"
+        }
+      ],
+      "tombstones": {
+        "bread": 29,
+        "cake": 20,
+        "soup": 11,
+        "tea": 0
+      },
+      "merged": [
+        {
+          "id": "bread",
+          "updatedAt": 30
+        },
+        {
+          "id": "water"
+        }
+      ]
+    },
+    {
+      "name": "a side emptied by its tombstones",
+      "a": [
+        {
+          "id": "bread",
+          "updatedAt": 30
+        }
+      ],
+      "b": [],
+      "tombstones": {
+        "bread": 31
+      },
+      "merged": []
+    },
+    {
+      "name": "an order that names some ids and one of neither side",
+      "a": [
+        {
+          "id": "bread",
+          "updatedAt": 1
+        },
+        {
+          "id": "cake",
+          "updatedAt": 1
+        },
+        {
+          "id": "Water",
+          "updatedAt": 1
+        }
+      ],
+      "b": [
+        {
+          "id": "tea",
+          "updatedAt": 1
+        },
+        {
+          "id": "soup",
+          "updatedAt": 1
+        }
+      ],
+      "order": ["tea", "jam", "cake"],
+      "merged": [
+        {
+          "id": "tea",
+          "updatedAt": 1
+        },
+        {
+          "id": "cake",
+          "updatedAt": 1
+        },
+        {
+          "id": "Water",
+          "updatedAt": 1
+        },
+        {
+          "id": "bread",
+          "updatedAt": 1
+        },
+        {
+          "id": "soup",
+          "updatedAt": 1
+        }
+      ]
+    }
+  ],
+  "tombstones": [
+    {
+      "name": "each id with its newer clock",
+      "a": {
+        "bread": 10,
+        "tea": 40
+      },
+      "b": {
+        "bread": 30,
+        "soup": 5,
+        "tea": 20
+      },
+      "merged": {
+        "bread": 30,
+        "tea": 40,
+        "soup": 5
+      }
+    },
+    {
+      "name": "the ones before a term gone",
+      "a": {
+        "bread": 10,
+        "tea": 40
+      },
+      "b": {
+        "bread": 30,
+        "soup": 5
+      },
+      "endedBefore": 30,
+      "merged": {
+        "bread": 30,
+        "tea": 40
+      }
+    },
+    {
+      "name": "an empty side",
+      "a": {},
+      "b": {
+        "soup": 0
+      },
+      "merged": {
+        "soup": 0
+      }
+    }
+  ],
+  "fields": [
+    {
+      "name": "newer, older and equal clocks",
+      "a": {
+        "values": {
+          "font": "serif",
+          "size": 12,
+          "wrap": true
+        },
+        "clocks": {
+          "font": 10,
+          "size": 20,
+          "wrap": 5
+        }
+      },
+      "b": {
+        "values": {
+          "font": "mono",
+          "size": 14,
+          "wrap": false
+        },
+        "clocks": {
+          "font": 11,
+          "size": 19,
+          "wrap": 5
+        }
+      },
+      "merged": {
+        "values": {
+          "font": "mono",
+          "size": 12,
+          "wrap": true
+        },
+        "clocks": {
+          "font": 11,
+          "size": 20,
+          "wrap": 5
+        }
+      }
+    },
+    {
+      "name": "a missing clock as the oldest",
+      "a": {
+        "values": {
+          "font": "serif",
+          "size": 12
+        }
+      },
+      "b": {
+        "values": {
+          "font": "mono",
+          "theme": null
+        },
+        "clocks": {
+          "font": 1,
+          "gone": 9
+        }
+      },
+      "merged": {
+        "values": {
+          "font": "mono",
+          "size": 12,
+          "theme": null
+        },
+        "clocks": {
+          "font": 1,
+          "size": 0,
+          "theme": 0
+        }
+      }
+    },
+    {
+      "name": "an empty side",
+      "a": {
+        "values": {}
+      },
+      "b": {
+        "values": {
+          "size": 14
+        },
+        "clocks": {
+          "size": 3
+        }
+      },
+      "merged": {
+        "values": {
+          "size": 14
+        },
+        "clocks": {
+          "size": 3
+        }
+      }
+    }
+  ]
+}

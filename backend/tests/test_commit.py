@@ -1,6 +1,8 @@
 import unittest
+from contextlib import suppress
 from unittest import mock
 
+from shelveslabs_data import files
 from shelveslabs_data.answers import Refused
 from shelveslabs_data.files import Records
 from shelveslabs_data.journal import commit, recover
@@ -22,11 +24,11 @@ def cut_after(count: int):
     write, remove = Records.write, Records.remove
 
     def guarded(original):
-        def run(self, *args):
+        def run(self, *args, **named):
             if budget["left"] <= 0:
                 raise OSError("cut")
             budget["left"] -= 1
-            return original(self, *args)
+            return original(self, *args, **named)
 
         return run
 
@@ -50,10 +52,11 @@ class Commit(InFolder):
         for count in range(9):
             with self.subTest(cut=count):
                 self.seed()
-                with cut_after(count), self.assertRaises(OSError):
+                with cut_after(count), suppress(OSError):
                     commit(self.records, CHANGES)
                 recover(self.records)
-                self.assertIn(contents(self.records), (BEFORE, AFTER))
+                # The journal goes at the seventh: the commit answered, whatever is left behind.
+                self.assertEqual(contents(self.records), AFTER if count > 6 else BEFORE)
 
     def test_undoes_the_applied_part_of_a_cut_commit_whose_staged_value_changed(self):
         for count in (4, 5):
@@ -80,6 +83,15 @@ class Commit(InFolder):
         self.records.write("_journal", {"step": "apply", "entries": "nothing"})
         self.records.write("_staged:0", 1)
         self.assertEqual(recover(self.records), "rolled-back")
+        self.assertEqual(contents(self.records), BEFORE)
+
+    def test_refuses_whole_a_commit_whose_journal_would_not_read_back(self):
+        self.seed()
+        # Every staged value fits; the journal, with what each key held, does not.
+        with mock.patch.object(files, "RECORD", 200), self.assertRaises(Refused) as refused:
+            commit(self.records, CHANGES)
+        self.assertEqual(refused.exception.code, "too-large")
+        self.assertEqual(refused.exception.params["key"], "_journal")
         self.assertEqual(contents(self.records), BEFORE)
 
     def test_refuses_a_change_without_a_key(self):

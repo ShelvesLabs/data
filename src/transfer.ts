@@ -12,7 +12,7 @@ import {
   readBackup,
 } from "./envelope";
 import { done, fail, type Outcome, succeed } from "./errors";
-import { commitChanges } from "./journal";
+import { commitIn } from "./settling";
 import { readSnapshot, safety, type SnapshotKind } from "./snapshots";
 import type { Change } from "./store";
 import { canonical } from "./text";
@@ -272,11 +272,8 @@ async function readBack(ctx: Context, changes: readonly Change[]): Promise<Outco
 
 async function commitAll(ctx: Context, changes: readonly Change[]): Promise<Outcome> {
   if (!changes.length) return done;
-  const committed = await commitChanges(ctx.store, changes);
-  if (!committed.ok) {
-    ctx.unsettle(committed);
-    return committed;
-  }
+  const committed = await commitIn(ctx, changes);
+  if (!committed.ok) return committed;
   ctx.committed();
   return readBack(ctx, changes);
 }
