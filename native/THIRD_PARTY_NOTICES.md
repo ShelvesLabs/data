@@ -40,7 +40,7 @@ DEALINGS IN THE SOFTWARE.
 ## MIT License
 
 Used by:
-- bitflags 2.13.2
+- bitflags 2.13.4
 
 ```text
 Copyright (c) 2014 The Rust Project Developers
@@ -520,7 +520,7 @@ SOFTWARE.
 Used by:
 - itoa 1.0.19
 - serde_core 1.0.230
-- serde_json 1.0.157
+- serde_json 1.0.158
 - zmij 1.0.23
 
 ```text
@@ -613,7 +613,7 @@ THE SOFTWARE.
 ## MIT License
 
 Used by:
-- nix 0.31.4
+- nix 0.32.0
 
 ```text
 The MIT License (MIT)

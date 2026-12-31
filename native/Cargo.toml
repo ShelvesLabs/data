@@ -2,7 +2,7 @@
 name = "shelveslabs-data"
 version = "0.2.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "Backend side of @shelveslabs/data: records, commits, snapshots, backups and methods"
 license = "MIT"
 authors = ["Jonathan Santos"]
@@ -34,7 +34,7 @@ flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 
 # Opening without following a link and syncing a folder, through safe wrappers.
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", default-features = false, features = ["fs"] }
+nix = { version = "0.32", default-features = false, features = ["fs"] }
 
 [dev-dependencies]
 tempfile = "3"
