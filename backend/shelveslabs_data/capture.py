@@ -1,15 +1,12 @@
-"""A consistent read of the datasets a full capture takes, as a backup file's manifest and entries."""
-
 from typing import Any
 
 from .answers import Refused
-from .datasets import Dataset, is_record, keys_of, place_of
+from .datasets import Dataset, filter_keys, is_record, parse_place
 from .session import Session
-from .text import canonical, iso_time, sha256
+from .text import canonical_json, iso_time, sha256
 
 
 def captured_datasets(datasets: list[Dataset], secrets: Any) -> list[Dataset]:
-    """Every essential dataset, and the secret ones named in `secrets`."""
     named = set(secrets or [])
     return [
         dataset
@@ -19,26 +16,17 @@ def captured_datasets(datasets: list[Dataset], secrets: Any) -> list[Dataset]:
     ]
 
 
-def _rows(session: Session, dataset: Dataset, keys: list[str]) -> list[dict[str, Any]] | None:
+def _read_rows(session: Session, dataset: Dataset, keys: list[str]) -> list[dict[str, Any]] | None:
     rows = []
     for key in keys:
         found, raw = session.read(key)
         if not found or not is_record(raw):
             return None
-        rows.append({**raw, **place_of(dataset, key)})
+        rows.append({**raw, **parse_place(dataset, key)})
     return rows
 
 
-def _period(dataset: Dataset, rows: list[dict[str, Any]]) -> dict[str, Any]:
-    # A history entry's rows are its segments, named by month or year: the first and last are its period.
-    ids = sorted(row["id"] for row in rows if "id" in row)
-    if dataset.section != "history" or not ids:
-        return {}
-    return {"period": {"from": ids[0], "to": ids[-1]}}
-
-
-def _entry(dataset: Dataset, rows: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
-    text = canonical(rows)
+def _build_entry(dataset: Dataset, rows: list[dict[str, Any]], text: str) -> dict[str, Any]:
     entry = {
         "id": dataset.id,
         "version": dataset.version,
@@ -46,30 +34,29 @@ def _entry(dataset: Dataset, rows: list[dict[str, Any]]) -> tuple[dict[str, Any]
         "size": len(text.encode("utf-8")),
         "sha256": sha256(text),
         "records": len(rows),
-        **_period(dataset, rows),
     }
-    return entry, text
-
-
-def _scope(session: Session, options: dict[str, Any]) -> Any:
-    if options.get("all"):
-        return "all"
-    account = options.get("account")
-    return {"account": session.active if account is None else account}
+    ids = sorted(row["id"] for row in rows if "id" in row)
+    if dataset.section == "history" and ids:
+        entry["period"] = {"from": ids[0], "to": ids[-1]}
+    return entry
 
 
 def capture(session: Session, options: dict[str, Any]) -> dict[str, Any]:
-    """Reads the datasets under one watermark; one that does not read fails the capture unless
-    `partial` names it in the manifest instead."""
     keys = session.records.sorted_keys()
-    scope = _scope(session, options)
-    parts, missing = [], []
+    account = options.get("account")
+    if account is None:
+        account = session.active
+    scope = "all" if options.get("all") else {"account": account}
+    datasets, entries, missing = [], {}, []
     for dataset in captured_datasets(session.datasets, options.get("secrets")):
-        rows = _rows(session, dataset, keys_of(keys, dataset, scope))
+        rows = _read_rows(session, dataset, filter_keys(keys, dataset, scope))
         if rows is None:
             missing.append(dataset.id)
-        else:
-            parts.append(_entry(dataset, rows))
+            continue
+        text = canonical_json(rows)
+        entry = _build_entry(dataset, rows, text)
+        datasets.append(entry)
+        entries[entry["path"]] = text
     if missing and not options.get("partial"):
         raise Refused("incomplete", datasets=",".join(missing))
     manifest = {
@@ -80,6 +67,6 @@ def capture(session: Session, options: dict[str, Any]) -> dict[str, Any]:
         "scope": scope,
         "complete": missing or True,
         "watermark": session.watermark,
-        "datasets": [entry for entry, _ in parts],
+        "datasets": datasets,
     }
-    return {"manifest": manifest, "entries": {entry["path"]: text for entry, text in parts}}
+    return {"manifest": manifest, "entries": entries}

@@ -1,5 +1,3 @@
-// The operation fixtures the backend package's tests run too: the memory backend runs the same code
-// a store without a backend does, so both sides answer alike.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

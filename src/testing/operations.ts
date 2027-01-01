@@ -1,16 +1,14 @@
-// The backend's operations in memory: the same code a store without a backend runs, over the
-// memory backend's own folders.
 import type { Context } from "../context";
+import { openData } from "../data";
 import { createRegistry, type Dataset } from "../datasets";
-import { fail, type Failure, type Outcome } from "../errors";
+import { type Failure, fail, type Outcome } from "../errors";
 import { folderStore } from "../file-store";
-import { consolidateIn, retainIn } from "../history/compact";
-import { checkedRange } from "../history/periods";
+import { consolidateLocally, retainLocally } from "../history/compact";
+import { checkRange } from "../history/periods";
 import { queryRange } from "../history/query";
-import { mergeHistory, removeIn } from "../history/remove";
+import { mergeHistory, removeLocally } from "../history/remove";
 import type { HistoryDataset } from "../history/segments";
 import { writeParts } from "../history/writer";
-import { openData } from "../data";
 import { localOperations } from "../operations";
 import type { BackendCall, Random } from "../ports";
 
@@ -18,17 +16,14 @@ type Args = Readonly<Record<string, unknown>>;
 type Run = (ctx: Context, args: Args) => Promise<Outcome<unknown>>;
 type Operation = (call: BackendCall, args: Args) => Promise<Args>;
 
-/** What the memory backend knows of the consumer: its datasets, with their rules, and ids. */
 export interface MemoryOperations {
-  /** The datasets, with their rules. */
   readonly datasets?: readonly Dataset[];
-  /** The source of ids; all zeros when left out. */
   readonly random?: Random;
 }
 
 const zeros: Random = (size) => new Uint8Array(size);
 
-const answerOf = (outcome: Outcome<unknown>, name: string): Args =>
+const toAnswer = (outcome: Outcome<unknown>, name: string): Args =>
   outcome.ok
     ? { ok: true, ...(outcome.value === undefined ? {} : { [name]: outcome.value }) }
     : { ok: false, code: outcome.code, params: outcome.params };
@@ -38,7 +33,7 @@ interface Declared {
   readonly version: number;
 }
 
-function registryOf(
+function buildRegistry(
   known: readonly Dataset[],
   declared: unknown,
 ): Outcome<ReturnType<typeof createRegistry>> {
@@ -52,8 +47,8 @@ function registryOf(
   return { ok: true, value: registry };
 }
 
-function contextOf(call: BackendCall, args: Args, known: MemoryOperations): Outcome<Context> {
-  const registry = registryOf(known.datasets ?? [], args.datasets);
+function buildContext(call: BackendCall, args: Args, known: MemoryOperations): Outcome<Context> {
+  const registry = buildRegistry(known.datasets ?? [], args.datasets);
   if (!registry.ok) return registry;
   const { minimumGap, warnAt } = args as { minimumGap?: number; warnAt?: number };
   return {
@@ -70,16 +65,16 @@ function contextOf(call: BackendCall, args: Args, known: MemoryOperations): Outc
         ...(warnAt !== undefined && { warnAt }),
       },
       watermark: () => args.watermark as number,
-      committed: () => undefined,
-      unsettle: () => undefined,
+      countCommit: () => undefined,
+      recoverAfter: () => undefined,
     },
   };
 }
 
-function operation(name: string, run: Run, known: MemoryOperations): Operation {
+function createOperation(name: string, run: Run, known: MemoryOperations): Operation {
   return async (call, args) => {
-    const ctx = contextOf(call, args, known);
-    return answerOf(ctx.ok ? await run(ctx.value, args) : ctx, name);
+    const ctx = buildContext(call, args, known);
+    return toAnswer(ctx.ok ? await run(ctx.value, args) : ctx, name);
   };
 }
 
@@ -114,11 +109,11 @@ type HistoryRun = (
 
 const account = (args: Args) => args.account as string | undefined;
 
-function removed(data: Parameters<HistoryRun>[0], dataset: HistoryDataset, args: Args) {
-  const range = args.range ? checkedRange(args.range as never) : undefined;
+function removeRange(data: Parameters<HistoryRun>[0], dataset: HistoryDataset, args: Args) {
+  const range = args.range ? checkRange(args.range as never) : undefined;
   if (range && !range.ok) return Promise.resolve(range);
   const everything = { from: "0000-01-01", to: "9999-12-31" };
-  return removeIn(data, dataset, range?.value ?? everything, args.at as number, account(args));
+  return removeLocally(data, dataset, range?.value ?? everything, args.at as number, account(args));
 }
 
 const HISTORY: Record<string, [string, HistoryRun]> = {
@@ -132,14 +127,14 @@ const HISTORY: Record<string, [string, HistoryRun]> = {
   ],
   data_history_consolidate: [
     "changed",
-    (data, dataset, args) => consolidateIn(data, dataset, args.month as string, account(args)),
+    (data, dataset, args) => consolidateLocally(data, dataset, args.month as string, account(args)),
   ],
   data_history_retain: [
     "changed",
     (data, dataset, args) =>
-      retainIn(data, dataset, args as never, args.month as string, account(args)),
+      retainLocally(data, dataset, args as never, args.month as string, account(args)),
   ],
-  data_history_remove: ["changed", removed],
+  data_history_remove: ["changed", removeRange],
   data_history_merge: [
     "merged",
     (data, dataset, args) =>
@@ -147,7 +142,7 @@ const HISTORY: Record<string, [string, HistoryRun]> = {
   ],
 };
 
-async function historyOf(
+async function openHistory(
   call: BackendCall,
   args: Args,
   known: MemoryOperations,
@@ -163,22 +158,21 @@ async function historyOf(
   return { ok: true, value: [data, dataset as HistoryDataset] };
 }
 
-function historyOperation(name: string, run: HistoryRun, known: MemoryOperations): Operation {
+function createHistoryOperation(name: string, run: HistoryRun, known: MemoryOperations): Operation {
   return async (call, args) => {
-    const opened = await historyOf(call, args, known);
-    return answerOf(opened.ok ? await run(...opened.value, args) : (opened as Failure), name);
+    const opened = await openHistory(call, args, known);
+    return toAnswer(opened.ok ? await run(...opened.value, args) : (opened as Failure), name);
   };
 }
 
-/** Each backend operation by method name, over the datasets the memory backend was given. */
 export function memoryOperations(known: MemoryOperations): Record<string, Operation> {
   const plain = Object.entries(RUNS).map(([method, [name, run]]) => [
     method,
-    operation(name, run, known),
+    createOperation(name, run, known),
   ]);
   const history = Object.entries(HISTORY).map(([method, [name, run]]) => [
     method,
-    historyOperation(name, run, known),
+    createHistoryOperation(name, run, known),
   ]);
   return Object.fromEntries([...plain, ...history]);
 }

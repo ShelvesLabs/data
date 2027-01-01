@@ -1,70 +1,60 @@
-"""History records and the segments that hold them, joined the way the renderer joins them."""
-
 import math
 from typing import Any
 
-from ..answers import Refused
-from ..text import compact
-from .periods import is_period, level_of
+from ..text import to_json
+from .periods import Range, get_level, is_period, period_range
 
 Record = dict[str, Any]
 EMPTY: dict[str, list[Any]] = {"records": [], "coverage": [], "tombstones": []}
 
 
-def series_of(record: Record) -> str:
-    """The identity of a record without its period: who wrote what about which entity."""
+def get_series_key(record: Record) -> str:
     origin = record["origin"]
     entity = record.get("entity") or ""
-    return compact(
+    return to_json(
         [origin.get("device"), origin.get("epoch"), record["metric"], entity, record["kind"]]
     )
 
 
-def identity_of(record: Record) -> str:
-    return series_of(record) + record["period"]
+def get_record_key(record: Record) -> str:
+    return get_series_key(record) + record["period"]
 
 
-def _number(value: Any) -> bool:
+def _is_number(value: Any) -> bool:
     plain = isinstance(value, (int, float)) and not isinstance(value, bool)
     return plain and math.isfinite(value)
 
 
-def _count(value: Any) -> bool:
-    return _number(value) and float(value).is_integer() and value >= 0
+def _is_count(value: Any) -> bool:
+    return _is_number(value) and float(value).is_integer() and value >= 0
 
 
-def _members(value: Any) -> bool:
+def _is_text_list(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(member, str) for member in value)
 
 
-FITS = {
-    "count": _count,
-    "sum": _number,
-    "max": _number,
-    "min": _number,
-    "last": _number,
-    "set": _members,
+FITS_KIND = {
+    "count": _is_count,
+    "sum": _is_number,
+    "max": _is_number,
+    "min": _is_number,
+    "last": _is_number,
+    "set": _is_text_list,
 }
 
 
-def record_error(record: Record) -> Refused | None:
-    """Why a value does not fit its kind or its period is not one, if so."""
+def _is_valid(record: Record) -> bool:
     if not is_period(record.get("period")):
-        return Refused("bad-period", period=str(record.get("period")))
-    fit = FITS.get(record.get("kind"))
-    return (
-        None
-        if fit and fit(record.get("value"))
-        else Refused("bad-value", kind=str(record.get("kind")))
-    )
+        return False
+    fits = FITS_KIND.get(record.get("kind"))
+    return fits is not None and fits(record.get("value"))
 
 
-def later(a: Record, b: Record) -> Record:
-    """The later of two writes: by time, then by revision."""
+def pick_later(a: Record, b: Record) -> Record:
     return b if b["at"] > a["at"] or (b["at"] == a["at"] and b["revision"] > a["revision"]) else a
 
 
-JOINS = {
+JOIN_BY_KIND = {
     "count": lambda a, b: a + b,
     "sum": lambda a, b: a + b,
     "max": max,
@@ -73,59 +63,64 @@ JOINS = {
 }
 
 
-def join(a: Record, b: Record) -> Any:
-    """Two values of one kind joined; for `last`, the later write's."""
-    return later(a, b)["value"] if a["kind"] == "last" else JOINS[a["kind"]](a["value"], b["value"])
+def join_values(a: Record, b: Record) -> Any:
+    return (
+        pick_later(a, b)["value"]
+        if a["kind"] == "last"
+        else JOIN_BY_KIND[a["kind"]](a["value"], b["value"])
+    )
 
 
-def _shaped(raw: Any) -> bool:
+def _is_record(raw: Any) -> bool:
     if not isinstance(raw, dict) or not isinstance(raw.get("origin"), dict):
         return False
     texts = isinstance(raw.get("metric"), str) and isinstance(raw.get("period"), str)
     whole = isinstance(raw.get("revision"), int) and not isinstance(raw.get("revision"), bool)
-    return texts and whole and _number(raw.get("at")) and record_error(raw) is None
+    return texts and whole and _is_number(raw.get("at")) and _is_valid(raw)
 
 
 def is_segment(raw: Any) -> bool:
-    """Whether a stored value is a segment whose records all fit."""
     if not isinstance(raw, dict) or not isinstance(raw.get("records"), list):
         return False
     lists = isinstance(raw.get("coverage"), list) and isinstance(raw.get("tombstones"), list)
-    return lists and all(map(_shaped, raw["records"]))
+    return lists and all(map(_is_record, raw["records"]))
 
 
-def ordered(records: list[Record]) -> list[Record]:
-    """Records in one stored order, so equal segments are equal text."""
-    return sorted(records, key=identity_of)
+def sort_records(records: list[Record]) -> list[Record]:
+    return sorted(records, key=get_record_key)
 
 
-def unit_in(consolidated: str, period: str) -> str:
-    """The part of a finer period a consolidated one counts in: a day of a month, a month of a year."""
-    return period if level_of(consolidated) == "month" else period[:7]
+def get_folded_unit(consolidated: str, period: str) -> str:
+    return period if get_level(consolidated) == "month" else period[:7]
 
 
-def holds(consolidated: Record, record: Record) -> bool:
-    """Whether a consolidated record already counts a finer record of its series."""
+def has_folded(consolidated: Record, record: Record) -> bool:
     within = record["period"].startswith(consolidated["period"] + "-")
-    if not within or series_of(consolidated) != series_of(record):
+    if not within or get_series_key(consolidated) != get_series_key(record):
         return False
     folded = consolidated.get("folded")
-    return folded is None or unit_in(consolidated["period"], record["period"]) in folded
+    return folded is None or get_folded_unit(consolidated["period"], record["period"]) in folded
 
 
-def unheld(records: list[Record]) -> list[Record]:
-    """The records no consolidated record among them already counts."""
-    consolidated = [record for record in records if level_of(record["period"]) != "day"]
-    return [record for record in records if not any(holds(other, record) for other in consolidated)]
+def list_counted_ranges(record: Record) -> list[Range]:
+    folded = record.get("folded")
+    named = bool(folded) and isinstance(folded, list) and all(is_period(unit) for unit in folded)
+    return [period_range(unit) for unit in (folded if named else [record["period"]])]
 
 
-def join_all(records: list[Record]) -> Record:
-    """Several values of one series joined by their kind, with the latest time and revision."""
+def drop_folded(records: list[Record]) -> list[Record]:
+    consolidated = [record for record in records if get_level(record["period"]) != "day"]
+    return [
+        record for record in records if not any(has_folded(other, record) for other in consolidated)
+    ]
+
+
+def join_records(records: list[Record]) -> Record:
     total = records[0]
     for record in records[1:]:
         total = {
             **record,
-            "value": join(total, record),
+            "value": join_values(total, record),
             "at": max(total["at"], record["at"]),
             "revision": max(total["revision"], record["revision"]),
         }

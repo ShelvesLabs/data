@@ -1,6 +1,3 @@
-# The CHANGELOG section of a release: one line per squash-merged pull request title, with its link.
-# `git cliff --tag v<version> --unreleased --strip all` prints it; it goes above the earlier ones.
-
 [changelog]
 header = ""
 body = """

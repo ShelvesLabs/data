@@ -1,5 +1,3 @@
-"""The fixtures the TypeScript tests read too: both sides give the same outcome on each."""
-
 import os
 import unittest
 
@@ -7,8 +5,8 @@ from shelveslabs_data.answers import Refused
 from shelveslabs_data.envelope import read_backup, write_backup
 from shelveslabs_data.journal import recover
 from shelveslabs_data.session import Session
-from shelveslabs_data.snapshots import _rotated, read_snapshot
-from shelveslabs_data.text import canonical
+from shelveslabs_data.snapshots import read_snapshot, rotate_snapshots
+from shelveslabs_data.text import canonical_json
 
 from .shared import InFolder, contents, fixture_bytes, fixture_json
 
@@ -77,12 +75,12 @@ class Snapshots(InFolder):
         self.records.write("_snapshot:s1", stored)
         session = Session(self.records, [], "app", "", 0, 0, os.urandom)
         try:
-            return {"capture": canonical(read_snapshot(session, "s1"))}
+            return {"capture": canonical_json(read_snapshot(session, "s1"))}
         except Refused as refused:
             return {"code": refused.code, "params": refused.params}
 
     def test_reads_each_stored_snapshot_as_the_other_sides_do(self):
-        capture = canonical(fixture_json("envelope", "capture.json"))
+        capture = canonical_json(fixture_json("envelope", "capture.json"))
         for case in fixture_json("snapshots", "stored.json"):
             with self.subTest(name=case["name"]):
                 expected = {"capture": capture} if "capture" in case["read"] else case["read"]
@@ -90,7 +88,7 @@ class Snapshots(InFolder):
 
     def test_rotates_the_same_snapshots_out(self):
         for case in fixture_json("snapshots", "rotation.json"):
-            kept, dropped = _rotated(case["index"])
+            kept, dropped = rotate_snapshots(case["index"])
             ids = ([info["id"] for info in kept], [info["id"] for info in dropped])
             self.assertEqual(ids, (case["kept"], case["dropped"]))
 

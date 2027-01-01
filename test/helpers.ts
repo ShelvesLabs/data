@@ -70,7 +70,6 @@ export async function contents(store: Store) {
   return Object.fromEntries(values);
 }
 
-/** The capture a stored snapshot holds, unpacked here rather than by the library. */
 export async function heldIn(store: Store, id: string): Promise<Capture> {
   const { deflated } = unwrap(await store.read(`_snapshot:${id}`)) as { deflated: string };
   return JSON.parse(inflateSync(Buffer.from(deflated, "base64")).toString("utf8")) as Capture;
@@ -79,13 +78,11 @@ export async function heldIn(store: Store, id: string): Promise<Capture> {
 export const documentsOf = async (store: Store) =>
   Object.fromEntries(Object.entries(await contents(store)).filter(([key]) => !key.startsWith("_")));
 
-/** A memory key-value port that can list its keys. */
 export function listingKeyValue() {
   const port = memoryKeyValue();
   return { ...port, list: () => port.keys() };
 }
 
-/** The same draws on every run: whole numbers from 0 to below a limit. */
 export function draws(seed: number) {
   let state = seed;
   return (limit: number) => {
@@ -94,7 +91,6 @@ export function draws(seed: number) {
   };
 }
 
-/** Timers that fire as the test moves the time. */
 export function manualTimers() {
   const due = new Map<object, { readonly at: number; readonly run: () => void }>();
   let now = 0;

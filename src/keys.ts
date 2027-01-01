@@ -13,18 +13,18 @@ export const JOURNAL = "_journal";
 export const STAGED = "_staged:";
 export const PRESERVED = "_preserved:";
 export const MIGRATED = "_migrated:";
+export const SNAPSHOT = "_snapshot:";
+export const QUARANTINE = "_quarantine:";
 
-/** The areas the library keeps beside the datasets, by key prefix. */
 export const AREAS = {
   journal: [JOURNAL],
   staging: [STAGED],
   preserved: [PRESERVED, MIGRATED],
-  snapshots: ["_snapshot:"],
+  snapshots: [SNAPSHOT],
   backups: ["_backup:"],
-  quarantine: ["_quarantine:"],
+  quarantine: [QUARANTINE],
 } as const;
 
 export type Area = keyof typeof AREAS;
 
-/** The dataset id a key belongs to: its text up to the first `:`. */
-export const datasetOf = (key: string): string => key.split(":", 1)[0] ?? key;
+export const getDatasetId = (key: string): string => key.split(":", 1)[0] ?? key;

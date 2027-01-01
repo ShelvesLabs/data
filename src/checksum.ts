@@ -1,5 +1,3 @@
-// SHA-256 (FIPS 180-4) of a text's UTF-8 bytes, so that a checksum the library writes matches the
-// one a file backend computes with its own standard library.
 import { utf8 } from "./text";
 
 const K = Uint32Array.from([
@@ -19,9 +17,9 @@ const INITIAL = [
 
 const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 
-const at = (words: ArrayLike<number>, i: number) => words[i] ?? 0;
+const wordAt = (words: ArrayLike<number>, i: number) => words[i] ?? 0;
 
-function padded(message: Uint8Array): DataView {
+function padMessage(message: Uint8Array): DataView {
   const length = Math.ceil((message.length + 9) / 64) * 64;
   const bytes = new Uint8Array(length);
   bytes.set(message);
@@ -36,20 +34,19 @@ function padded(message: Uint8Array): DataView {
 function schedule(words: Uint32Array, view: DataView, offset: number): void {
   for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4);
   for (let i = 16; i < 64; i++) {
-    const a = at(words, i - 15);
-    const b = at(words, i - 2);
+    const a = wordAt(words, i - 15);
+    const b = wordAt(words, i - 2);
     const s0 = rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3);
     const s1 = rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10);
-    words[i] = at(words, i - 16) + s0 + at(words, i - 7) + s1;
+    words[i] = wordAt(words, i - 16) + s0 + wordAt(words, i - 7) + s1;
   }
 }
 
-// The rounds keep the eight working words in locals: the hot loop allocates nothing.
 function compress(state: Uint32Array, words: Uint32Array): void {
   let [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0] = state;
   for (let i = 0; i < 64; i++) {
     const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-    const t1 = (h + s1 + ((e & f) ^ (~e & g)) + at(K, i) + at(words, i)) | 0;
+    const t1 = (h + s1 + ((e & f) ^ (~e & g)) + wordAt(K, i) + wordAt(words, i)) | 0;
     const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
     h = g;
     g = f;
@@ -61,12 +58,11 @@ function compress(state: Uint32Array, words: Uint32Array): void {
     a = (t1 + t2) | 0;
   }
   const worked = [a, b, c, d, e, f, g, h];
-  for (let i = 0; i < 8; i++) state[i] = at(state, i) + at(worked, i);
+  for (let i = 0; i < 8; i++) state[i] = wordAt(state, i) + wordAt(worked, i);
 }
 
-/** The SHA-256 of a text's UTF-8 bytes, in lowercase hex. */
 export function sha256(text: string): string {
-  const view = padded(utf8(text));
+  const view = padMessage(utf8(text));
   const state = Uint32Array.from(INITIAL);
   const words = new Uint32Array(64);
   for (let offset = 0; offset < view.byteLength; offset += 64) {

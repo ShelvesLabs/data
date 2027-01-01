@@ -1,10 +1,3 @@
-//! A commit over a folder of records: stage every value, record the journal, apply, then clear
-//! both. Staged values are written before the journal, so a journal on disk always names a complete
-//! set; the checksums catch a staged value that changed after it was written. The journal also
-//! keeps what each key held, so such a commit is undone instead of left half applied, and the
-//! folder still reads as it was while there is no way to undo it. The keys and the journal's shape
-//! are the ones the other sides use.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
@@ -19,34 +12,34 @@ use crate::{Error, Refused};
 pub(crate) const JOURNAL: &str = "_journal";
 const STAGED: &str = "_staged:";
 
-// By folder, the journal of a commit that answered a failure and could not be undone yet: it is
-// never finished, as its caller may write the same again. A later journal there is another
-// commit's.
-static REFUSED: Mutex<BTreeMap<PathBuf, Stamp>> = Mutex::new(BTreeMap::new());
+// The journal of a commit that failed and could not be undone, by folder. It is never finished, as
+// its caller may write the same again.
+static REFUSED_JOURNALS: Mutex<BTreeMap<PathBuf, Stamp>> = Mutex::new(BTreeMap::new());
 
-fn refused_at(folder: &Path) -> Option<Stamp> {
-    REFUSED
+fn find_refused(folder: &Path) -> Option<Stamp> {
+    REFUSED_JOURNALS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .get(folder)
         .copied()
 }
 
-fn refuse(store: &(impl Store + ?Sized), stamp: Option<Stamp>) {
+fn remember_refused(store: &(impl Store + ?Sized), stamp: Option<Stamp>) {
     if let Some(stamp) = stamp {
-        let mut refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut refused = REFUSED_JOURNALS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         refused.insert(store.folder().to_path_buf(), stamp);
     }
 }
 
-fn forget(folder: &Path) {
-    REFUSED
+fn forget_refused(folder: &Path) {
+    REFUSED_JOURNALS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(folder);
 }
 
-/// One key's change: a value to write, or none to remove the key.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     pub key: String,
@@ -68,7 +61,6 @@ impl Change {
         }
     }
 
-    /// A change as the frontend sends it: `{key, value?}`.
     pub fn parse(raw: &Value) -> Result<Self, Refused> {
         let key = raw.get("key").and_then(Value::as_str);
         let key = key.ok_or_else(|| Refused::new("invalid-value").with("reason", "change"))?;
@@ -79,7 +71,6 @@ impl Change {
     }
 }
 
-/// How a commit left behind was settled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recovery {
     None,
@@ -97,18 +88,14 @@ impl Recovery {
     }
 }
 
-fn held_before(store: &(impl Store + ?Sized), key: &str) -> Result<Value, Error> {
-    match store.read(key) {
-        Ok(Some(value)) => Ok(json!({ "value": value })),
-        // A value that no longer reads can still be written over; undoing the commit removes it.
-        Ok(None) => Ok(json!({})),
-        Err(error) if error.has_code("corrupt") => Ok(json!({})),
-        Err(error) => Err(error),
-    }
-}
-
-fn entry(store: &(impl Store + ?Sized), at: usize, change: &Change) -> Result<Value, Error> {
-    let before = held_before(store, &change.key)?;
+fn build_entry(store: &(impl Store + ?Sized), at: usize, change: &Change) -> Result<Value, Error> {
+    let before = match store.read(&change.key) {
+        Ok(Some(value)) => json!({ "value": value }),
+        Ok(None) => json!({}),
+        // A corrupt value can still be written over.
+        Err(error) if error.has_code("corrupt") => json!({}),
+        Err(error) => return Err(error),
+    };
     let mut entry = Map::new();
     entry.insert("key".into(), change.key.clone().into());
     if let Some(value) = &change.value {
@@ -119,7 +106,7 @@ fn entry(store: &(impl Store + ?Sized), at: usize, change: &Change) -> Result<Va
     Ok(Value::Object(entry))
 }
 
-fn apply(store: &(impl Store + ?Sized), changes: &[Change]) -> Result<(), Error> {
+fn apply_changes(store: &(impl Store + ?Sized), changes: &[Change]) -> Result<(), Error> {
     for change in changes {
         match &change.value {
             Some(value) => store.write(&change.key, value)?,
@@ -136,8 +123,8 @@ fn clear_staged(store: &(impl Store + ?Sized)) -> Result<(), Error> {
     Ok(())
 }
 
-/// A commit ends with its journal: staged values that would not go are left for the next one.
-fn end(store: &(impl Store + ?Sized)) -> Result<(), Error> {
+// The commit ends with its journal; staged values that would not go wait for the next one.
+fn remove_journal(store: &(impl Store + ?Sized)) -> Result<(), Error> {
     let removed = store
         .remove(JOURNAL, true)
         .and_then(|()| clear_staged(store));
@@ -148,34 +135,34 @@ fn end(store: &(impl Store + ?Sized)) -> Result<(), Error> {
         // Gone but not synced, it could be back after a power cut, in need of what it names.
         let _ = sync_folder(store.folder());
     }
-    forget(store.folder());
+    forget_refused(store.folder());
     Ok(())
 }
 
-fn undo_if_recorded(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<(), Error> {
-    let recorded = recorded(store)?.map_or(Value::Null, Value::Array);
+fn undo_recorded(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<(), Error> {
+    let recorded = read_entries(store)?.map_or(Value::Null, Value::Array);
     if same(&recorded, &Value::Array(entries.to_vec()))? {
-        undo(store, entries)?;
+        undo_entries(store, entries)?;
     }
     Ok(())
 }
 
-fn abandon(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<(), Error> {
+fn undo_failed(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<(), Error> {
     let stamp = store.stamp(JOURNAL);
     let outcome = match stamp {
         None => clear_staged(store),
-        Some(_) => undo_if_recorded(store, entries),
+        Some(_) => undo_recorded(store, entries),
     };
     match outcome {
         Err(error) if error.is_io() || error.is_refused() => {
-            refuse(store, stamp);
+            remember_refused(store, stamp);
             Ok(())
         }
         other => other,
     }
 }
 
-fn write_through(
+fn write_changes(
     store: &(impl Store + ?Sized),
     changes: &[Change],
     entries: &[Value],
@@ -186,25 +173,24 @@ fn write_through(
         }
     }
     store.write(JOURNAL, &json!({ "step": "apply", "entries": entries }))?;
-    apply(store, changes)?;
-    end(store)
+    apply_changes(store, changes)?;
+    remove_journal(store)
 }
 
-/// Applies the changes whole or not at all: a failure is undone, and a cut after the journal is
-/// finished by [`recover`].
+/// Applies every change or none; [`recover`] finishes one cut by a stop.
 pub fn commit(store: &(impl Store + ?Sized), changes: &[Change]) -> Result<(), Error> {
     let entries = changes
         .iter()
         .enumerate()
-        .map(|(at, change)| entry(store, at, change))
+        .map(|(at, change)| build_entry(store, at, change))
         .collect::<Result<Vec<_>, _>>()?;
-    write_through(store, changes, &entries).or_else(|error| {
-        abandon(store, &entries)?;
+    write_changes(store, changes, &entries).or_else(|error| {
+        undo_failed(store, &entries)?;
         Err(error)
     })
 }
 
-fn staged(store: &(impl Store + ?Sized), entry: &Value) -> Result<Option<Change>, Error> {
+fn read_staged(store: &(impl Store + ?Sized), entry: &Value) -> Result<Option<Change>, Error> {
     let key = entry["key"].as_str().unwrap_or_default();
     let Some(staged) = entry.get("staged") else {
         return Ok(Some(Change::remove(key)));
@@ -226,18 +212,17 @@ fn staged(store: &(impl Store + ?Sized), entry: &Value) -> Result<Option<Change>
 }
 
 fn is_entry(entry: &Value) -> bool {
-    // `before` is optional, so a journal without it still reads; its commit then rolls back
-    // without undoing.
+    // A journal without `before` still reads; its commit then rolls back without undoing.
     entry.get("key").is_some_and(Value::is_string)
         && entry.get("before").is_none_or(Value::is_object)
 }
 
-fn entries(journal: &Value) -> Option<Vec<Value>> {
+fn parse_entries(journal: &Value) -> Option<Vec<Value>> {
     let entries = journal.get("entries")?.as_array()?;
     entries.iter().all(is_entry).then(|| entries.clone())
 }
 
-fn holds(store: &(impl Store + ?Sized), change: &Change) -> Result<bool, Error> {
+fn is_applied(store: &(impl Store + ?Sized), change: &Change) -> Result<bool, Error> {
     let stored = match store.read(&change.key) {
         Err(error) if error.is_refused() => return Ok(false),
         other => other?,
@@ -252,10 +237,9 @@ fn holds(store: &(impl Store + ?Sized), change: &Change) -> Result<bool, Error> 
     )
 }
 
-/// Applies the last change of each key not there yet: writing over an equal value would need room
-/// for both.
-fn bring_to(store: &(impl Store + ?Sized), changes: Vec<Change>) -> Result<(), Error> {
-    // What is there, the journal included, may not have been synced by whoever wrote it.
+// Skips what is already there: writing over an equal value would need room for both.
+fn apply_missing(store: &(impl Store + ?Sized), changes: Vec<Change>) -> Result<(), Error> {
+    // Whoever wrote what is there, the journal included, may not have synced it.
     sync_folder(store.folder())?;
     let mut last = IndexMap::new();
     for change in changes {
@@ -263,16 +247,15 @@ fn bring_to(store: &(impl Store + ?Sized), changes: Vec<Change>) -> Result<(), E
     }
     let mut pending = Vec::new();
     for change in last.into_values() {
-        if !holds(store, &change)? {
+        if !is_applied(store, &change)? {
             pending.push(change);
         }
     }
-    apply(store, &pending)
+    apply_changes(store, &pending)
 }
 
-/// Every key back to what it held. The staged values go first and the keys go back last to first,
-/// so none needs more room than the folder had.
-fn undo(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<(), Error> {
+// Staged values go first and the keys go back last to first, so none needs more room.
+fn undo_entries(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<(), Error> {
     clear_staged(store)?;
     let befores = entries.iter().rev().filter_map(|entry| {
         let before = entry.get("before")?;
@@ -282,38 +265,35 @@ fn undo(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<(), Error> {
             value: before.get("value").cloned(),
         })
     });
-    bring_to(store, befores.collect())?;
-    end(store)
+    apply_missing(store, befores.collect())?;
+    remove_journal(store)
 }
 
-/// Whether a cut commit was finished: every staged value intact, and room for them.
-fn finish(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<bool, Error> {
+fn replay_entries(store: &(impl Store + ?Sized), entries: &[Value]) -> Result<bool, Error> {
     let staged = entries
         .iter()
-        .map(|entry| staged(store, entry))
+        .map(|entry| read_staged(store, entry))
         .collect::<Result<Vec<_>, _>>()?;
     let Some(changes) = staged.into_iter().collect::<Option<Vec<_>>>() else {
         return Ok(false);
     };
-    match bring_to(store, changes) {
+    match apply_missing(store, changes) {
         Err(error) if error.is_io() => return Ok(false),
         other => other?,
     }
-    end(store)?;
+    remove_journal(store)?;
     Ok(true)
 }
 
-/// The journal's entries; `None` without one, or with one that does not read.
-fn recorded(store: &(impl Store + ?Sized)) -> Result<Option<Vec<Value>>, Error> {
+fn read_entries(store: &(impl Store + ?Sized)) -> Result<Option<Vec<Value>>, Error> {
     match store.read(JOURNAL) {
-        Ok(journal) => Ok(journal.as_ref().and_then(entries)),
+        Ok(journal) => Ok(journal.as_ref().and_then(parse_entries)),
         Err(error) if error.is_refused() => Ok(None),
         Err(error) => Err(error),
     }
 }
 
-/// Clears what a commit staged before its journal, or left after it: with the journal gone for
-/// good first, as it needs what it names.
+// Syncs first: staged values may go only once the journal is gone for good.
 fn clear_leftovers(records: &Records) -> Result<(), Error> {
     if records.sizes()?.keys().any(|key| key.starts_with(STAGED)) {
         sync_folder(records.folder())?;
@@ -322,8 +302,7 @@ fn clear_leftovers(records: &Records) -> Result<(), Error> {
     Ok(())
 }
 
-/// Finishes a commit cut after its journal when every staged value is intact and fits, and
-/// otherwise rolls it back, writing each key's earlier value again.
+/// Finishes a commit cut by a stop, or rolls it back when a staged value is gone or does not fit.
 pub fn recover(records: &Records) -> Result<Recovery, Error> {
     if !records.has(JOURNAL)? {
         match clear_leftovers(records) {
@@ -331,30 +310,29 @@ pub fn recover(records: &Records) -> Result<Recovery, Error> {
             _ => return Ok(Recovery::None),
         }
     }
-    let Some(entries) = recorded(records)? else {
-        end(records)?;
+    let Some(entries) = read_entries(records)? else {
+        remove_journal(records)?;
         return Ok(Recovery::RolledBack);
     };
-    let refused = refused_at(records.folder());
+    let refused = find_refused(records.folder());
     if refused.is_none_or(|stamp| Some(stamp) != records.stamp(JOURNAL))
-        && finish(records, &entries)?
+        && replay_entries(records, &entries)?
     {
         return Ok(Recovery::Finished);
     }
-    undo(records, &entries)?;
+    undo_entries(records, &entries)?;
     Ok(Recovery::RolledBack)
 }
 
-/// The records as they were before the commit the journal holds; nothing is written.
-struct Before {
+struct RecordsBefore {
     records: Records,
     failure: Refused,
     held: IndexMap<String, Value>,
 }
 
-impl Before {
+impl RecordsBefore {
     fn new(records: Records, failure: Refused) -> Result<Self, Error> {
-        let entries = recorded(&records)?.unwrap_or_default();
+        let entries = read_entries(&records)?.unwrap_or_default();
         let held = entries.iter().filter_map(|entry| {
             let key = entry["key"].as_str()?.to_string();
             Some((key, entry.get("before")?.clone()))
@@ -367,7 +345,7 @@ impl Before {
     }
 }
 
-impl Store for Before {
+impl Store for RecordsBefore {
     fn folder(&self) -> &Path {
         self.records.folder()
     }
@@ -409,7 +387,6 @@ impl Store for Before {
         Ok(found)
     }
 
-    /// Every key but the commit's own.
     fn sorted_keys(&self) -> Result<Vec<String>, Error> {
         let mut keys: Vec<String> = self.sizes()?.into_keys().collect();
         keys.retain(|key| key != JOURNAL && !key.starts_with(STAGED));
@@ -418,8 +395,7 @@ impl Store for Before {
     }
 }
 
-/// The records with a commit left behind settled, and how. While it cannot be, they read as they
-/// were before it and refuse every write.
+/// While a commit left behind cannot be settled, reads give the state before it and writes fail.
 pub fn settle(records: Records) -> Result<(Box<dyn Store>, Recovery), Error> {
     let stamp = records.stamp(JOURNAL);
     let failure = match recover(&records) {
@@ -428,18 +404,18 @@ pub fn settle(records: Records) -> Result<(Box<dyn Store>, Recovery), Error> {
         Err(error) => return Err(error),
     };
     // What reads as undone is never finished later.
-    refuse(&records, stamp);
+    remember_refused(&records, stamp);
     Ok((
-        Box::new(Before::new(records, failure)?),
+        Box::new(RecordsBefore::new(records, failure)?),
         Recovery::RolledBack,
     ))
 }
 
-/// The records to read from, with nothing written: as they were before a commit left behind.
+/// As [`settle`], but nothing is written.
 pub fn as_settled(records: Records) -> Result<Box<dyn Store>, Error> {
     if records.has(JOURNAL)? {
         let unavailable = Refused::new("unavailable");
-        return Ok(Box::new(Before::new(records, unavailable)?));
+        return Ok(Box::new(RecordsBefore::new(records, unavailable)?));
     }
     Ok(Box::new(records))
 }

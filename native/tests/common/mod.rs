@@ -1,5 +1,3 @@
-//! What the tests share: draws that are the same every time, a store that stops writing part
-//! way, and folder contents to compare.
 #![allow(dead_code)]
 
 use std::cell::Cell;
@@ -15,7 +13,6 @@ use shelveslabs_data::{
 };
 use tempfile::TempDir;
 
-/// Whole numbers from a seed, the same every time.
 pub struct Draws(u64);
 
 const CHARS: &[char] = &[
@@ -38,7 +35,6 @@ impl Draws {
         self.next() % limit
     }
 
-    /// Any finite float, from its bits.
     pub fn float(&mut self) -> f64 {
         let value = f64::from_bits(self.next());
         if value.is_finite() {
@@ -67,7 +63,6 @@ impl Draws {
         Value::Object(fields.collect::<Map<_, _>>())
     }
 
-    /// A JSON value at most three levels deep.
     pub fn value(&mut self, depth: u32) -> Value {
         let kinds = if depth > 2 { 4 } else { 6 };
         match self.below(kinds) {
@@ -81,7 +76,6 @@ impl Draws {
     }
 }
 
-/// Records whose writes and removals stop after a number of them, as a process cut there would.
 pub struct Cut {
     pub records: Records,
     pub left: Cell<u32>,
@@ -130,7 +124,6 @@ impl Store for Cut {
     }
 }
 
-/// Every file of a folder with its bytes.
 pub fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
     let entries = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap());
     entries
@@ -143,7 +136,6 @@ pub fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
         .collect()
 }
 
-/// A new folder with the same files.
 pub fn copy_of(folder: &Path) -> TempDir {
     let copy = TempDir::new().unwrap();
     for (name, data) in files(folder) {
@@ -176,7 +168,6 @@ fn theme(value: &Value) -> Value {
     serde_json::json!({ "theme": if dark { "dark" } else { "light" } })
 }
 
-/// The datasets the operation fixtures use; the TypeScript and Python tests declare the same.
 pub fn catalog() -> Vec<Dataset> {
     vec![
         Dataset::new(
@@ -201,7 +192,6 @@ pub fn catalog() -> Vec<Dataset> {
     ]
 }
 
-/// Bytes that count up from 1 on each call, so every snapshot id differs and repeats match.
 pub fn counting_random() -> impl Fn(usize) -> Vec<u8> + Send + Sync {
     let calls = std::sync::atomic::AtomicU8::new(0);
     move |size| {
@@ -210,8 +200,7 @@ pub fn counting_random() -> impl Fn(usize) -> Vec<u8> + Send + Sync {
     }
 }
 
-/// A stored value as the tests compare it: a snapshot by the capture it holds, since its deflated
-/// bytes depend on the compressor.
+// The deflated bytes depend on the compressor, so a snapshot compares by its capture.
 pub fn held(key: &str, value: Value) -> Value {
     if !key.starts_with("_snapshot:") || !value.get("deflated").is_some_and(Value::is_string) {
         return value;

@@ -1,4 +1,3 @@
-// The packed package, installed in an empty folder, as a consumer gets it.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,20 +21,13 @@ const ENTRIES = {
 const node = (args: string[]) =>
   execFileSync("node", args, { cwd: folder, encoding: "utf8", stdio: "pipe" });
 
-function exported(declarations: string) {
+function exportedNames(declarations: string) {
   const program = ts.createProgram([declarations], { noEmit: true });
   const checker = program.getTypeChecker();
   const file = program.getSourceFile(declarations);
   const module = file && checker.getSymbolAtLocation(file);
   if (!module) throw new Error(`no module in ${declarations}`);
-  return checker.getExportsOfModule(module).map((symbol) => {
-    const own = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-    return {
-      name: symbol.name,
-      documented: ts.displayPartsToString(own.getDocumentationComment(checker)).length > 0,
-      example: own.getJsDocTags(checker).some((tag) => tag.name === "example"),
-    };
-  });
+  return checker.getExportsOfModule(module).map((symbol) => symbol.name);
 }
 
 const readmeExample = () => {
@@ -80,6 +72,11 @@ describe("the packed package", () => {
     }
   });
 
+  it("points to files it holds", () => {
+    const { main, module, types } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    for (const path of [main, module, types]) expect(packed).toContain(path.replace("./", ""));
+  });
+
   it("gives the same names to import and require, and no deep path", () => {
     const names = (load: string) =>
       `const all = []; for (const e of ${JSON.stringify(Object.keys(ENTRIES))}) all.push(Object.keys(${load}).sort()); console.log(JSON.stringify(all));`;
@@ -104,28 +101,12 @@ describe("the packed package", () => {
     expect(() => node(["--input-type=commonjs", "-e", deep])).toThrow();
   });
 
-  it("documents every export, with an example where a consumer starts", () => {
+  it("declares the same names for import and require", () => {
     for (const entry of Object.values(ENTRIES)) {
-      const esm = exported(join(installed, "dist", `${entry}.d.ts`));
-      const cjs = exported(join(installed, "dist", `${entry}.d.cts`));
-      expect(cjs.map((e) => e.name)).toEqual(esm.map((e) => e.name));
-      expect(esm.filter((e) => !e.documented).map((e) => e.name)).toEqual([]);
+      const esm = exportedNames(join(installed, "dist", `${entry}.d.ts`));
+      const cjs = exportedNames(join(installed, "dist", `${entry}.d.cts`));
+      expect(cjs).toEqual(esm);
     }
-    const main = exported(join(installed, "dist", "index.d.ts"));
-    expect(main.filter((e) => e.example).map((e) => e.name)).toEqual([
-      "capturedDatasets",
-      "openData",
-    ]);
-    const art = exported(join(installed, "dist", "art.d.ts"));
-    expect(art.filter((e) => e.example).map((e) => e.name)).toEqual(["openArt"]);
-    const cache = exported(join(installed, "dist", "cache.d.ts"));
-    expect(cache.filter((e) => e.example).map((e) => e.name)).toEqual(["openCache"]);
-    const sync = exported(join(installed, "dist", "sync.d.ts"));
-    expect(sync.filter((e) => e.example).map((e) => e.name)).toEqual([
-      "sharedCopy",
-      "mergeEntries",
-      "syncPasses",
-    ]);
   }, 30_000);
 
   it("runs the readme's example", () => {

@@ -1,21 +1,16 @@
-//! Recovery at start: set aside what does not read, then offer the newest snapshot that does.
-//! Nothing is applied: the consumer restores the offer if it wants.
-
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
 use crate::Error;
-use crate::datasets::{Dataset, dataset_of, decode, keys_of};
+use crate::datasets::{Dataset, decode, filter_keys, parse_dataset_id};
 use crate::journal::Change;
 use crate::session::Session;
 use crate::text::canonical;
-use crate::values::{distinct, field, greater, is_named, kept};
+use crate::values::{drop_duplicates, field, is_greater, is_selected, try_filter};
 
 const QUARANTINE: &str = "_quarantine:";
-/// How many copies of one dataset's values stay set aside.
 const KEPT_COPIES: usize = 3;
-/// How long a copy set aside stays, in milliseconds.
 const KEPT_FOR: i128 = 7 * 24 * 60 * 60 * 1000;
 
 struct Scan {
@@ -23,39 +18,33 @@ struct Scan {
     written: BTreeMap<String, Vec<Value>>,
 }
 
-fn scan_key(
+fn scan_datasets(
     session: &Session<'_>,
-    dataset: &Dataset,
-    key: &str,
-    scan: &mut Scan,
-) -> Result<(), Error> {
-    let raw = session.read(key)?;
-    let written = match raw.as_ref().map(|raw| decode(dataset, raw)) {
-        Some(Ok(document)) => Some(document.updated_at),
-        Some(Err(Error::Refused(_))) | None => None,
-        Some(Err(error)) => return Err(error),
-    };
-    match written {
-        Some(at) => scan.written.entry(dataset.id.clone()).or_default().push(at),
-        None => scan.bad.push((key.to_string(), raw.unwrap_or(Value::Null))),
-    }
-    Ok(())
-}
-
-fn scanned(session: &Session<'_>, datasets: &[&Dataset], keys: &[String]) -> Result<Scan, Error> {
+    datasets: &[&Dataset],
+    keys: &[String],
+) -> Result<Scan, Error> {
     let mut scan = Scan {
         bad: Vec::new(),
         written: BTreeMap::new(),
     };
     for dataset in datasets {
-        for key in keys_of(keys, dataset, None)? {
-            scan_key(session, dataset, &key, &mut scan)?;
+        for key in filter_keys(keys, dataset, None)? {
+            let raw = session.read(&key)?;
+            match raw.as_ref().map(|raw| decode(dataset, raw)) {
+                Some(Ok(document)) => {
+                    let times = scan.written.entry(dataset.id.clone()).or_default();
+                    times.push(document.updated_at);
+                }
+                Some(Err(Error::Refused(_))) | None => {
+                    scan.bad.push((key, raw.unwrap_or(Value::Null)));
+                }
+                Some(Err(error)) => return Err(error),
+            }
         }
     }
     Ok(scan)
 }
 
-/// A value set aside: its key, when, and the key it was copied from.
 struct Copy {
     key: String,
     at: i128,
@@ -63,11 +52,11 @@ struct Copy {
     value: Option<Value>,
 }
 
-fn newest_first(copies: &mut [Copy]) {
+fn sort_newest_first(copies: &mut [Copy]) {
     copies.sort_by_key(|copy| std::cmp::Reverse(copy.at));
 }
 
-fn copies(keys: &[String]) -> Vec<Copy> {
+fn list_copies(keys: &[String]) -> Vec<Copy> {
     let mut copies: Vec<Copy> = keys
         .iter()
         .filter_map(|key| {
@@ -87,11 +76,16 @@ fn copies(keys: &[String]) -> Vec<Copy> {
             })
         })
         .collect();
-    newest_first(&mut copies);
+    sort_newest_first(&mut copies);
     copies
 }
 
-fn is_fresh(session: &Session<'_>, copies: &[Copy], key: &str, raw: &Value) -> Result<bool, Error> {
+fn needs_copy(
+    session: &Session<'_>,
+    copies: &[Copy],
+    key: &str,
+    raw: &Value,
+) -> Result<bool, Error> {
     let Some(newest) = copies.iter().find(|copy| copy.of == key) else {
         return Ok(true);
     };
@@ -101,12 +95,11 @@ fn is_fresh(session: &Session<'_>, copies: &[Copy], key: &str, raw: &Value) -> R
     }
 }
 
-// Per dataset, the newest copies inside the window stay; the rest go.
-fn pruned(copies: &[Copy], now: i128) -> Vec<String> {
+fn find_expired(copies: &[Copy], now: i128) -> Vec<String> {
     let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
     let mut gone = Vec::new();
     for copy in copies {
-        let count = seen.entry(dataset_of(&copy.of)).or_default();
+        let count = seen.entry(parse_dataset_id(&copy.of)).or_default();
         *count += 1;
         if *count > KEPT_COPIES || now - copy.at > KEPT_FOR {
             gone.push(copy.key.clone());
@@ -117,10 +110,10 @@ fn pruned(copies: &[Copy], now: i128) -> Vec<String> {
 
 fn quarantine(session: &Session<'_>, scan: &Scan, keys: &[String]) -> Result<usize, Error> {
     let now = i128::from(session.now);
-    let before = copies(keys);
+    let before = list_copies(keys);
     let mut added = Vec::new();
     for (key, raw) in &scan.bad {
-        if is_fresh(session, &before, key, raw)? {
+        if needs_copy(session, &before, key, raw)? {
             let at = format!("{QUARANTINE}{now}:{key}");
             added.push(Copy {
                 key: at,
@@ -136,13 +129,13 @@ fn quarantine(session: &Session<'_>, scan: &Scan, keys: &[String]) -> Result<usi
         .collect();
     let count = added.len();
     let mut every: Vec<Copy> = added.into_iter().chain(before).collect();
-    newest_first(&mut every);
-    changes.extend(pruned(&every, now).into_iter().map(Change::remove));
+    sort_newest_first(&mut every);
+    changes.extend(find_expired(&every, now).into_iter().map(Change::remove));
     session.commit(&changes)?;
     Ok(count)
 }
 
-fn newest_whole(session: &Session<'_>) -> Result<Option<(Value, Vec<String>)>, Error> {
+fn find_readable_snapshot(session: &Session<'_>) -> Result<Option<(Value, Vec<String>)>, Error> {
     let snapshots = session.snapshots();
     let index = match snapshots.index() {
         Err(Error::Refused(_)) => return Ok(None),
@@ -163,7 +156,7 @@ fn newest_whole(session: &Session<'_>) -> Result<Option<(Value, Vec<String>)>, E
     Ok(None)
 }
 
-fn offer(
+fn build_offer(
     found: Option<(Value, Vec<String>)>,
     unreadable: &[String],
     scan: &Scan,
@@ -184,26 +177,24 @@ fn offer(
         .filter_map(|name| scan.written.get(*name))
         .flatten()
     {
-        changed += usize::from(greater(at, field(&info, "createdAt")?)?);
+        changed += usize::from(is_greater(at, field(&info, "createdAt")?)?);
     }
     Ok(Some(
         json!({ "snapshot": info, "datasets": datasets, "changedSince": changed }),
     ))
 }
 
-/// Checks the datasets (every registered one when `only` is left out), quarantines what does
-/// not read and finds a way back.
-pub(crate) fn recover_at_start(
-    session: &Session<'_>,
-    only: Option<&Value>,
-) -> Result<Value, Error> {
+pub(crate) fn recover_data(session: &Session<'_>, only: Option<&Value>) -> Result<Value, Error> {
     let keys = session.records.sorted_keys()?;
-    let datasets = kept(session.datasets.iter().copied(), |dataset| {
-        is_named(only, &dataset.id)
+    let datasets = try_filter(session.datasets.iter().copied(), |dataset| {
+        is_selected(only, &dataset.id)
     })?;
-    let scan = scanned(session, &datasets, &keys)?;
-    let names = scan.bad.iter().map(|(key, _)| Value::from(dataset_of(key)));
-    let unreadable: Vec<String> = distinct(names)
+    let scan = scan_datasets(session, &datasets, &keys)?;
+    let names = scan
+        .bad
+        .iter()
+        .map(|(key, _)| Value::from(parse_dataset_id(key)));
+    let unreadable: Vec<String> = drop_duplicates(names)
         .iter()
         .filter_map(Value::as_str)
         .map(String::from)
@@ -212,7 +203,7 @@ pub(crate) fn recover_at_start(
     let offer = if unreadable.is_empty() {
         None
     } else {
-        offer(newest_whole(session)?, &unreadable, &scan)?
+        build_offer(find_readable_snapshot(session)?, &unreadable, &scan)?
     };
     let offered = offer
         .as_ref()

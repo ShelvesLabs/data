@@ -19,7 +19,6 @@ AFTER = {"settings": {"theme": "light"}, "notes:b": {"text": "b"}}
 
 
 def cut_after(count: int):
-    """Lets `count` writes and removes through, then fails every one."""
     budget = {"left": count}
     write, remove = Records.write, Records.remove
 
@@ -87,7 +86,6 @@ class Commit(InFolder):
 
     def test_refuses_whole_a_commit_whose_journal_would_not_read_back(self):
         self.seed()
-        # Every staged value fits; the journal, with what each key held, does not.
         with mock.patch.object(files, "RECORD", 200), self.assertRaises(Refused) as refused:
             commit(self.records, CHANGES)
         self.assertEqual(refused.exception.code, "too-large")

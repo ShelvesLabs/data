@@ -17,9 +17,7 @@ jobs:
   enforce:
     uses: shelveslabs/.github/.github/workflows/enforce-repo-settings.yml@a4825fad2d821baaf5a257180d5e27bc68ce5d7e # v1.2.0
     with:
-      # The checks this repository's CI reports, separated by commas.
       required-checks: "ci / validate,compliance / validate,pr-title / validate"
-      # JSON array of extra labels, e.g. area labels.
       extra-labels: "[]"
       app-client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
       dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}

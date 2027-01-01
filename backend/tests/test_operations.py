@@ -15,8 +15,7 @@ FILES = sorted(path.stem for path in (FIXTURES / "operations").glob("*.json"))
 
 
 def held(key, value):
-    """The deflated bytes depend on the platform's zlib, so a stored snapshot compares by its
-    capture; one that does not unpack, as it is."""
+    """The deflated bytes depend on the platform's zlib, so a snapshot compares by its capture."""
     deflated = value.get("deflated") if isinstance(value, dict) else None
     if not key.startswith("_snapshot:") or not isinstance(deflated, str):
         return value
@@ -27,8 +26,6 @@ def held(key, value):
 
 
 class Operations(unittest.TestCase):
-    """Each operation fixture, run as the TypeScript side ran it, gives the same answers and files."""
-
     def run_case(self, case):
         with tempfile.TemporaryDirectory() as root:
             folder = os.path.join(root, "app")

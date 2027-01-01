@@ -1,5 +1,3 @@
-//! JSON text as the Python side writes it, and the SHA-256 of text.
-
 use std::fmt::Write as _;
 
 use serde_json::{Map, Number, Value};
@@ -7,21 +5,18 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 
-/// No spaces and keys in their order: `JSON.stringify` of a value read from JSON.
 pub fn compact(value: &Value) -> Result<String, Error> {
     let mut out = String::new();
     write_value(&mut out, value, false)?;
     Ok(out)
 }
 
-/// The canonical form: keys sorted, no spaces.
 pub fn canonical(value: &Value) -> Result<String, Error> {
     let mut out = String::new();
     write_value(&mut out, value, true)?;
     Ok(out)
 }
 
-/// Whether two values hold the same content, whatever the order of their keys.
 pub fn same(a: &Value, b: &Value) -> Result<bool, Error> {
     Ok(canonical(a)? == canonical(b)?)
 }
@@ -36,8 +31,8 @@ pub fn sha256(text: &str) -> String {
         })
 }
 
-/// Days since 1970-01-01 as a civil date, for the years a date can hold.
-fn civil(days: i64) -> Option<(i64, i64, i64)> {
+// Days since 1970-01-01 to year, month and day.
+fn to_calendar_date(days: i64) -> Option<(i64, i64, i64)> {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted.rem_euclid(146_097);
@@ -55,13 +50,12 @@ fn civil(days: i64) -> Option<(i64, i64, i64)> {
     (1..=9999).contains(&year).then_some((year, month, day))
 }
 
-/// A UTC instant as `toISOString` writes it.
-pub(crate) fn iso_time(milliseconds: i64) -> Result<String, Error> {
+pub(crate) fn format_iso_time(milliseconds: i64) -> Result<String, Error> {
     let (days, rest) = (
         milliseconds.div_euclid(86_400_000),
         milliseconds.rem_euclid(86_400_000),
     );
-    let (year, month, day) = civil(days).ok_or(Error::Invalid)?;
+    let (year, month, day) = to_calendar_date(days).ok_or(Error::Invalid)?;
     let (hour, minute) = (rest / 3_600_000, rest / 60_000 % 60);
     let (second, milli) = (rest / 1000 % 60, rest % 1000);
     Ok(format!(
@@ -73,7 +67,7 @@ fn write_value(out: &mut String, value: &Value, sorted: bool) -> Result<(), Erro
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
-        Value::Number(number) => out.push_str(&number_text(number)?),
+        Value::Number(number) => out.push_str(&format_number(number)?),
         Value::String(text) => write_string(out, text),
         Value::Array(items) => write_array(out, items, sorted)?,
         Value::Object(map) => write_object(out, map, sorted)?,
@@ -131,16 +125,14 @@ fn write_string(out: &mut String, text: &str) {
     out.push('"');
 }
 
-/// Whether a number was written without a fraction or an exponent: a whole number of any size.
-pub(crate) fn is_whole_text(number: &Number) -> bool {
+pub(crate) fn is_integer(number: &Number) -> bool {
     !number.to_string().contains(['.', 'e', 'E'])
 }
 
-/// A number as the Python side writes it back: whole numbers without a fraction, the shortest
-/// text that reads back otherwise.
-fn number_text(number: &Number) -> Result<String, Error> {
+// Written as the Python side writes it, or the checksums differ.
+fn format_number(number: &Number) -> Result<String, Error> {
     let text = number.to_string();
-    if is_whole_text(number) {
+    if is_integer(number) {
         return Ok(if text == "-0" { "0".to_string() } else { text });
     }
     let value: f64 = text.parse().map_err(|_| Error::Invalid)?;
@@ -148,18 +140,17 @@ fn number_text(number: &Number) -> Result<String, Error> {
         return Err(Error::Invalid);
     }
     Ok(if value.fract() == 0.0 {
-        whole(value)
+        format_whole(value)
     } else {
-        fraction(value)
+        format_fraction(value)
     })
 }
 
-/// The exact digits of a whole float, as Python's `int` gives them.
-fn whole(value: f64) -> String {
+fn format_whole(value: f64) -> String {
     if value.abs() < 1e18 {
         return format!("{}", value as i64);
     }
-    let digits = exact_digits(value.abs());
+    let digits = format_large_whole(value.abs());
     if value < 0.0 {
         format!("-{digits}")
     } else {
@@ -169,7 +160,7 @@ fn whole(value: f64) -> String {
 
 const LIMB: u64 = 1_000_000_000;
 
-fn exact_digits(value: f64) -> String {
+fn format_large_whole(value: f64) -> String {
     let bits = value.to_bits();
     let exponent = ((bits >> 52) & 0x7ff) as i32 - 1075;
     let mantissa = (bits & ((1 << 52) - 1)) | (1 << 52);
@@ -179,7 +170,7 @@ fn exact_digits(value: f64) -> String {
         mantissa / LIMB / LIMB,
     ];
     for _ in 0..exponent {
-        double(&mut limbs);
+        double_limbs(&mut limbs);
     }
     while limbs.len() > 1 && limbs.last() == Some(&0) {
         limbs.pop();
@@ -191,7 +182,7 @@ fn exact_digits(value: f64) -> String {
     text
 }
 
-fn double(limbs: &mut Vec<u64>) {
+fn double_limbs(limbs: &mut Vec<u64>) {
     let mut carry = 0;
     for limb in limbs.iter_mut() {
         let next = *limb * 2 + carry;
@@ -203,30 +194,37 @@ fn double(limbs: &mut Vec<u64>) {
     }
 }
 
-/// Python's `repr` of a float with a fraction: plain from 1e-4 up, an exponent of two digits or
-/// more below that.
-fn fraction(value: f64) -> String {
+// Python's `repr`: plain from 1e-4 up, an exponent of two digits or more below that.
+fn format_fraction(value: f64) -> String {
     let shortest = format!("{:e}", value.abs());
-    let (mantissa, exponent) = shortest.split_once('e').unwrap_or((&shortest, "0"));
+    let decimals = shortest.find('e').unwrap_or_default().saturating_sub(2);
+    // Of two shortest texts at the same distance Rust gives the higher, Python the even one.
+    let even = format!("{:.decimals$e}", value.abs());
+    let text = if even.parse() == Ok(value.abs()) {
+        even
+    } else {
+        shortest
+    };
+    let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
     let exponent: i32 = exponent.parse().unwrap_or_default();
     let digits = mantissa.replace('.', "");
     let sign = if value < 0.0 { "-" } else { "" };
     let point = exponent + 1;
     if point <= -4 || point > 16 {
-        format!("{sign}{}", scientific(&digits, exponent))
+        format!("{sign}{}", format_scientific(&digits, exponent))
     } else {
-        format!("{sign}{}", plain(&digits, point))
+        format!("{sign}{}", format_plain(&digits, point))
     }
 }
 
-fn scientific(digits: &str, exponent: i32) -> String {
+fn format_scientific(digits: &str, exponent: i32) -> String {
     let (first, rest) = digits.split_at(1);
     let sign = if exponent < 0 { '-' } else { '+' };
     let dot = if rest.is_empty() { "" } else { "." };
     format!("{first}{dot}{rest}e{sign}{:02}", exponent.abs())
 }
 
-fn plain(digits: &str, point: i32) -> String {
+fn format_plain(digits: &str, point: i32) -> String {
     if point <= 0 {
         return format!("0.{}{digits}", "0".repeat(point.unsigned_abs() as usize));
     }
@@ -239,7 +237,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn written(text: &str) -> String {
+    fn rewrite(text: &str) -> String {
         compact(&serde_json::from_str(text).unwrap()).unwrap()
     }
 
@@ -264,7 +262,7 @@ mod tests {
             ("1e22", "10000000000000000000000"),
         ];
         for (input, expected) in cases {
-            assert_eq!(written(input), expected, "{input}");
+            assert_eq!(rewrite(input), expected, "{input}");
         }
     }
 
@@ -300,8 +298,8 @@ mod tests {
             (-62_135_596_800_000, "0001-01-01T00:00:00.000Z"),
         ];
         for (milliseconds, text) in cases {
-            assert_eq!(iso_time(milliseconds).unwrap(), text);
+            assert_eq!(format_iso_time(milliseconds).unwrap(), text);
         }
-        assert!(iso_time(253_402_300_800_000).is_err());
+        assert!(format_iso_time(253_402_300_800_000).is_err());
     }
 }

@@ -1,4 +1,3 @@
-// npm version: the backend package and the crate take the version the npm package was just given.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));

@@ -14,7 +14,7 @@ import { contents, dataset, listingKeyValue, type Settings, unwrap } from "./hel
 
 const parts = dataset<Settings>({ id: "parts" });
 const ids = ["a", "b", "c"];
-// Staging three values, the journal, applying three, then clearing the journal and the staging.
+// Three staged values, the journal, three applied, then the journal and the staging cleared.
 const STEPS = 11;
 
 async function seeded(store: Store) {

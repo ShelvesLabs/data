@@ -1,7 +1,5 @@
-// Deflate through the platform's compression streams, and base64 for bytes kept in a JSON value.
 import { fail, type Outcome, succeed } from "./errors";
 
-/** `deflate` is the zlib format, with its checksum; `deflate-raw` is the bare stream a ZIP holds. */
 type Format = "deflate" | "deflate-raw";
 
 interface ChunkReader {
@@ -27,7 +25,7 @@ interface Platform {
 
 const platform = globalThis as unknown as Platform;
 
-export function concat(parts: readonly Uint8Array[]): Uint8Array {
+export function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let at = 0;
   for (const part of parts) {
@@ -37,7 +35,7 @@ export function concat(parts: readonly Uint8Array[]): Uint8Array {
   return out;
 }
 
-async function drain(reader: ChunkReader, cap: number): Promise<Outcome<Uint8Array>> {
+async function readCapped(reader: ChunkReader, cap: number): Promise<Outcome<Uint8Array>> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
@@ -46,10 +44,10 @@ async function drain(reader: ChunkReader, cap: number): Promise<Outcome<Uint8Arr
     if (size > cap) return reader.cancel().then(() => fail("too-large", { size }));
     chunks.push(value);
   }
-  return succeed(concat(chunks));
+  return succeed(concatBytes(chunks));
 }
 
-async function through(
+async function transformBytes(
   Stream: Transform,
   format: Format,
   data: Uint8Array,
@@ -57,17 +55,16 @@ async function through(
 ): Promise<Outcome<Uint8Array>> {
   const stream = new Stream(format);
   const writer = stream.writable.getWriter();
-  // The reader may stop before the writer is done; those rejections say nothing new.
+  // The reader may stop first; these rejections say nothing new.
   writer.write(data).catch(() => undefined);
   writer.close().catch(() => undefined);
   try {
-    return await drain(stream.readable.getReader(), cap);
+    return await readCapped(stream.readable.getReader(), cap);
   } catch {
     return fail("bad-entry", { reason: "deflate" });
   }
 }
 
-/** The bytes a deflate stream holds, up to `cap` of them. */
 export function inflate(
   data: Uint8Array,
   cap: number,
@@ -75,18 +72,17 @@ export function inflate(
 ): Promise<Outcome<Uint8Array>> {
   const Stream = platform.DecompressionStream;
   if (!Stream) return Promise.resolve(fail("unavailable", { reason: "deflate" }));
-  return through(Stream, format, data, cap);
+  return transformBytes(Stream, format, data, cap);
 }
 
-/** The bytes deflated in the zlib format, or `undefined` where the platform cannot. */
 export async function deflate(data: Uint8Array): Promise<Uint8Array | undefined> {
   const Stream = platform.CompressionStream;
   if (!Stream) return undefined;
-  const packed = await through(Stream, "deflate", data, Number.POSITIVE_INFINITY);
+  const packed = await transformBytes(Stream, "deflate", data, Number.POSITIVE_INFINITY);
   return packed.ok ? packed.value : undefined;
 }
 
-// btoa and atob take one character per byte, and fromCharCode a bounded count of arguments.
+// fromCharCode takes a limited number of arguments.
 const PART = 0x8000;
 
 export function toBase64(bytes: Uint8Array): string | undefined {

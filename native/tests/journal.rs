@@ -1,6 +1,3 @@
-//! A commit cut anywhere, then recovered: the folder holds every change or none, and a second
-//! recovery finds nothing to do.
-
 mod common;
 
 use std::cell::Cell;
@@ -66,7 +63,6 @@ fn contents(records: &Records) -> String {
     canonical(&Value::Object(state)).unwrap()
 }
 
-/// The folder a commit cut after `writes` writes and removals leaves.
 fn cut_folder(case: &Case, writes: u32) -> TempDir {
     let folder = TempDir::new().unwrap();
     let records = Records::new(folder.path());

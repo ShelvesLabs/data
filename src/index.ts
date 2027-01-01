@@ -1,5 +1,4 @@
-export type { CaptureOptions } from "./capture";
-export type { CapturedDocument, CapturedDocuments } from "./captured";
+export type { CapturedDocument, CapturedDocuments, CaptureOptions } from "./capture";
 export type { SnapshotSettings } from "./context";
 export type {
   BackupReadOptions,

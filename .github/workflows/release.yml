@@ -1,7 +1,6 @@
 name: Release
 
-# Keep this file as .github/workflows/release.yml: the package's trusted publisher on npmjs.com
-# names it.
+# npm's trusted publisher names this file: do not rename it.
 
 on:
   push:
@@ -25,7 +24,6 @@ jobs:
     with:
       scripts: "check build"
       pack-checks: true
-      # Repositories this package uses through `link:`, in build order.
       siblings: ""
       app-client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
     secrets:

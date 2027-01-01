@@ -1,5 +1,3 @@
-// The same steps over a store here and over the backend's files give the same answers: data over a
-// backend store sends each operation there.
 import { describe, expect, it } from "vitest";
 import {
   applyRetention,

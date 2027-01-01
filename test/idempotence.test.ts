@@ -1,4 +1,3 @@
-// Any file imported or merged twice leaves the data as the first time did.
 import { describe, expect, it } from "vitest";
 import {
   type HistoryRecord,
@@ -18,7 +17,6 @@ interface Tags {
 const isTags = (value: unknown): value is Tags =>
   Array.isArray((value as Partial<Tags> | null)?.tags);
 
-// A merge that is idempotent itself: the union of both sides' tags.
 const union = (current: Tags | undefined, incoming: Tags): Tags => ({
   tags: [...new Set([...(current?.tags ?? []), ...incoming.tags])].sort(),
 });
@@ -99,7 +97,6 @@ function segments(below: Below): IncomingSegment[] {
   return [{ account, id: "2026-03", segment: segment() }];
 }
 
-// The segments alone: each write counts in the document's own revision.
 const segmentsOf = (documents: Record<string, unknown>) =>
   Object.entries(documents).map(([key, stored]) => [key, (stored as { value: Segment }).value]);
 

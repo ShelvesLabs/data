@@ -24,7 +24,6 @@ function start(more: Partial<CacheOptions> = {}) {
   return { store, clock, timers, open, ...open() };
 }
 
-/** Counts the calls that reach a store. */
 function counted(inner: Store) {
   const calls = { read: 0, write: 0, remove: 0 };
   const store: Store = {
@@ -53,7 +52,6 @@ const values = (found: ReadonlyMap<string, { value: string }>) =>
 
 const pagesOf = async (store: Store) => unwrap(await store.list());
 
-/** The page the store keeps a lone key in. */
 async function pageWith(key: string): Promise<string> {
   const { cache, space, store } = start();
   space.put([[key, "x"]]);
@@ -480,7 +478,6 @@ describe("a store that fails", () => {
 });
 
 describe("a store that fails for some keys", () => {
-  /** A store whose reads or writes of some keys fail while the test says so. */
   function failing(inner: Store) {
     const bad = { read: new Set<string>(), write: new Set<string>() };
     const no = async () => ({ ok: false, code: "no-space", params: {} }) as const;

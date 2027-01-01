@@ -1,52 +1,39 @@
-"""Removal with tombstones, and the merge of segments from a file or another device."""
-
 from typing import Any
 
 from ..datasets import Dataset, list_documents
 from ..session import Session, transact
-from .periods import Range, checked_range, clipped, overlaps, period_range, without
-from .records import EMPTY, Record
-from .segments import Segment, accounts_of, merge_segments
+from .periods import Range, check_range, clip_range, cut_range, overlaps, period_range
+from .records import EMPTY
+from .segments import Segment, list_accounts, merge_segments
 
 EVERYTHING = {"from": "0000-01-01", "to": "9999-12-31"}
 
 
-def _tombstone(record: Record, span: Range, at: int) -> dict[str, Any]:
-    entity = {"entity": record["entity"]} if record.get("entity") is not None else {}
-    return {
-        "origin": record["origin"],
-        "metric": record["metric"],
-        **entity,
-        "kind": record["kind"],
-        "range": span,
-        "at": at,
-    }
-
-
 def cut_segment(segment: Segment, one: str, span: Range, at: int) -> Segment:
-    """A segment without what falls in a range, with a tombstone per removed series."""
-    part = clipped(span, period_range(one)) or span
-    hit = [overlaps(period_range(record["period"]), span) for record in segment["records"]]
-    gone = [record for record, cut in zip(segment["records"], hit, strict=True) if cut]
+    removed_range = clip_range(span, period_range(one)) or span
+    records, tombstones = [], [*segment["tombstones"]]
+    for record in segment["records"]:
+        if not overlaps(period_range(record["period"]), span):
+            records.append(record)
+            continue
+        series = {"origin": record["origin"], "metric": record["metric"]}
+        if record.get("entity") is not None:
+            series["entity"] = record["entity"]
+        tombstones.append({**series, "kind": record["kind"], "range": removed_range, "at": at})
     coverage = [
         {"origin": item["origin"], "range": rest}
         for item in segment["coverage"]
-        for rest in without(item["range"], span)
+        for rest in cut_range(item["range"], span)
     ]
-    cut = {
-        "records": [record for record, cut in zip(segment["records"], hit, strict=True) if not cut],
-        "coverage": coverage,
-        "tombstones": [],
-    }
-    stones = segment["tombstones"] + [_tombstone(record, part, at) for record in gone]
-    return merge_segments(cut, {**EMPTY, "tombstones": stones})
+    cut = {"records": records, "coverage": coverage, "tombstones": []}
+    return merge_segments(cut, {**EMPTY, "tombstones": tombstones})
 
 
-def _targets(
+def _find_targets(
     session: Session, dataset: Dataset, span: Range, account: str | None
 ) -> list[tuple[str, str]]:
     found = []
-    for one in [account] if account else accounts_of(session, dataset):
+    for one in [account] if account else list_accounts(session, dataset):
         ids = list_documents(session.records, dataset, one)
         found.extend((one, segment) for segment in ids if overlaps(period_range(segment), span))
     return found
@@ -55,10 +42,8 @@ def _targets(
 def remove_history(
     session: Session, dataset: Dataset, raw: Any, at: int, account: str | None = None
 ) -> int:
-    """Removes the records, consolidations and coverage in scope, in one commit, and leaves a
-    tombstone per removed series and range so a merge does not bring them back."""
-    span = checked_range(raw) if raw is not None else EVERYTHING
-    found = _targets(session, dataset, span, account)
+    span = check_range(raw) if raw is not None else EVERYTHING
+    found = _find_targets(session, dataset, span, account)
     updates = [
         (
             dataset,
@@ -74,8 +59,6 @@ def remove_history(
 def merge_history(
     session: Session, dataset: Dataset, incoming: list[dict[str, Any]], revive: bool = False
 ) -> None:
-    """Merges segments in one commit: new records added, the higher revision kept, and what a
-    tombstone covers left out unless `revive` is set."""
     updates = [
         (
             dataset,

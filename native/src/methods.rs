@@ -1,6 +1,3 @@
-//! The `data_*` methods a consumer's backend exposes to its renderer. Each takes named arguments
-//! and answers `{ok: true, ...}` or `{ok: false, code, params}`; none fails otherwise.
-
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -17,27 +14,25 @@ use crate::history;
 use crate::journal::{Change, JOURNAL, as_settled, commit, settle};
 use crate::session::Session;
 use crate::snapshots::random_bytes;
-use crate::startup::recover_at_start;
+use crate::startup::recover_data;
 use crate::transfer::{import_capture, preview_capture, reset_data, restore_snapshot};
-use crate::values::{as_text, equal, is_int, is_truthy, items_or_none, to_int};
+use crate::values::{as_text, is_equal, is_int, is_truthy, list_items_or_empty, to_int};
 use crate::{Error, Refused};
 
-/// The protocol the methods answer in; the renderer refuses a backend on another one.
 pub const PROTOCOL: u32 = 1;
 
 type Args = Map<String, Value>;
 type Method = fn(&DataMethods, &Args) -> Result<Value, Error>;
 
-/// The methods over the folders the consumer's host gives at start; nothing is written outside
-/// them. A method's `folder` is one of them or a folder inside one.
+/// The `data_*` methods; nothing is written outside the folders given.
 pub struct DataMethods {
     roots: Vec<PathBuf>,
     datasets: IndexMap<String, Dataset>,
     random: Box<dyn Fn(usize) -> Vec<u8> + Send + Sync>,
 }
 
-/// A path with every link resolved, for parts that do not exist yet too.
-fn real_path(path: &Path) -> io::Result<PathBuf> {
+// `canonicalize` fails on parts that do not exist yet.
+fn resolve_path(path: &Path) -> io::Result<PathBuf> {
     let mut out = if path.is_absolute() {
         PathBuf::new()
     } else {
@@ -62,11 +57,11 @@ fn real_path(path: &Path) -> io::Result<PathBuf> {
     Ok(out)
 }
 
-fn arg<'a>(args: &'a Args, name: &str) -> Option<&'a Value> {
+fn find_arg<'a>(args: &'a Args, name: &str) -> Option<&'a Value> {
     args.get(name).filter(|value| !value.is_null())
 }
 
-fn answer(more: Value) -> Value {
+fn build_answer(more: Value) -> Value {
     let mut answer = Map::new();
     answer.insert("ok".into(), Value::Bool(true));
     if let Value::Object(more) = more {
@@ -75,14 +70,14 @@ fn answer(more: Value) -> Value {
     Value::Object(answer)
 }
 
-fn key_arg(args: &Args) -> Result<&str, Refused> {
+fn read_key(args: &Args) -> Result<&str, Refused> {
     let key = args.get("key");
     key.and_then(Value::as_str)
         .ok_or_else(|| Refused::new("invalid-key").with("key", as_text(key)))
 }
 
-fn options(args: &Args, name: &str) -> Result<Value, Error> {
-    match arg(args, name) {
+fn read_options(args: &Args, name: &str) -> Result<Value, Error> {
+    match find_arg(args, name) {
         Some(value) if is_truthy(Some(value)) => match value {
             Value::Object(_) => Ok(value.clone()),
             _ => Err(Error::Invalid),
@@ -91,14 +86,14 @@ fn options(args: &Args, name: &str) -> Result<Value, Error> {
     }
 }
 
-fn account_of(value: Option<&Value>) -> String {
+fn read_account(value: Option<&Value>) -> String {
     match value {
         None | Some(Value::Null) => "unassigned".to_string(),
         other => as_text(other),
     }
 }
 
-fn now_of(args: &Args) -> Result<i64, Error> {
+fn read_now(args: &Args) -> Result<i64, Error> {
     match args.get("now") {
         Some(now @ (Value::Number(_) | Value::Bool(_))) => to_int(Some(now)),
         _ => {
@@ -110,7 +105,7 @@ fn now_of(args: &Args) -> Result<i64, Error> {
     }
 }
 
-fn float_of(value: Option<&Value>, otherwise: f64) -> Result<f64, Error> {
+fn read_float(value: Option<&Value>, otherwise: f64) -> Result<f64, Error> {
     match value {
         None => Ok(otherwise),
         Some(Value::Bool(flag)) => Ok(f64::from(u8::from(*flag))),
@@ -118,7 +113,7 @@ fn float_of(value: Option<&Value>, otherwise: f64) -> Result<f64, Error> {
     }
 }
 
-fn backup_limit(value: Option<&Value>) -> Option<usize> {
+fn read_byte_limit(value: Option<&Value>) -> Option<usize> {
     match value {
         Some(Value::Bool(true)) => Some(1),
         Some(value) if is_int(Some(value)) => {
@@ -137,13 +132,13 @@ fn is_backup_name(name: &str) -> bool {
 }
 
 impl DataMethods {
-    /// `datasets` are the consumer's datasets with the same rules its renderer declares; the
-    /// operations over a whole folder use them.
     pub fn new(
         folders: impl IntoIterator<Item = impl AsRef<Path>>,
         datasets: Vec<Dataset>,
     ) -> Self {
-        let roots = folders.into_iter().map(|folder| real_path(folder.as_ref()));
+        let roots = folders
+            .into_iter()
+            .map(|folder| resolve_path(folder.as_ref()));
         Self {
             roots: roots.filter_map(Result::ok).collect(),
             datasets: datasets
@@ -154,7 +149,6 @@ impl DataMethods {
         }
     }
 
-    /// The bytes of new snapshot ids, for a source other than the system's.
     #[must_use]
     pub fn with_random(
         mut self,
@@ -164,20 +158,20 @@ impl DataMethods {
         self
     }
 
-    /// The answer of a method to its named arguments, or `None` for a method there is not.
+    /// `None` for a method there is not.
     pub fn call(&self, method: &str, args: &Value) -> Option<Value> {
         let (_, answer_to) = METHODS.iter().find(|(name, _)| *name == method)?;
         let empty = Map::new();
         let args = args.as_object().unwrap_or(&empty);
-        Some(answer_to(self, args).map_or_else(|error| error.answer(), answer))
+        Some(answer_to(self, args).map_or_else(|error| error.answer(), build_answer))
     }
 
-    fn records(&self, folder: Option<&Value>) -> Result<Records, Error> {
+    fn open_records(&self, folder: Option<&Value>) -> Result<Records, Error> {
         let given = folder
             .and_then(Value::as_str)
             .filter(|folder| !folder.is_empty());
         let path = given
-            .map(|folder| real_path(Path::new(folder)))
+            .map(|folder| resolve_path(Path::new(folder)))
             .transpose()?;
         let inside = |path: &PathBuf| self.roots.iter().any(|root| path.starts_with(root));
         let Some(path) = path.filter(inside) else {
@@ -189,16 +183,15 @@ impl DataMethods {
         Ok(Records::new(path))
     }
 
-    /// The folder's records, with a commit left behind settled first.
-    fn settled(&self, folder: Option<&Value>) -> Result<Box<dyn Store>, Error> {
-        let records = self.records(folder)?;
+    fn recover_records(&self, folder: Option<&Value>) -> Result<Box<dyn Store>, Error> {
+        let records = self.open_records(folder)?;
         if records.has(JOURNAL)? {
             return Ok(settle(records)?.0);
         }
         Ok(Box::new(records))
     }
 
-    fn file(&self, args: &Args) -> Result<PathBuf, Error> {
+    fn backup_path(&self, args: &Args) -> Result<PathBuf, Error> {
         let name = args.get("name");
         let Some(name) = name
             .and_then(Value::as_str)
@@ -206,10 +199,10 @@ impl DataMethods {
         else {
             return Err(Refused::new("bad-path").with("path", as_text(name)).into());
         };
-        Ok(self.records(args.get("folder"))?.folder().join(name))
+        Ok(self.open_records(args.get("folder"))?.folder().join(name))
     }
 
-    fn dataset(&self, name: Option<&Value>) -> Result<&Dataset, Error> {
+    fn find_dataset(&self, name: Option<&Value>) -> Result<&Dataset, Error> {
         if name.is_some_and(|name| name.is_array() || name.is_object()) {
             return Err(Error::Invalid);
         }
@@ -223,7 +216,7 @@ impl DataMethods {
         })
     }
 
-    fn declared(&self, entry: &Value) -> Result<&Dataset, Error> {
+    fn find_declared(&self, entry: &Value) -> Result<&Dataset, Error> {
         let (name, version) = match entry {
             Value::Object(entry) => (entry.get("id"), entry.get("version")),
             other => (Some(other), None),
@@ -232,7 +225,7 @@ impl DataMethods {
             .and_then(Value::as_str)
             .and_then(|name| self.datasets.get(name));
         let matches = |dataset: &&Dataset| {
-            version.is_some_and(|version| equal(version, &json!(dataset.version)))
+            version.is_some_and(|version| is_equal(version, &json!(dataset.version)))
         };
         found.filter(matches).ok_or_else(|| {
             let refused = Refused::new("unknown-dataset").with("dataset", as_text(name));
@@ -243,71 +236,71 @@ impl DataMethods {
         })
     }
 
-    fn session(&self, args: &Args) -> Result<Session<'_>, Error> {
-        let records = self.settled(args.get("folder"))?;
-        let datasets = items_or_none(args.get("datasets"))?
+    fn open_session(&self, args: &Args) -> Result<Session<'_>, Error> {
+        let records = self.recover_records(args.get("folder"))?;
+        let datasets = list_items_or_empty(args.get("datasets"))?
             .iter()
-            .map(|entry| self.declared(entry))
+            .map(|entry| self.find_declared(entry))
             .collect::<Result<Vec<_>, Error>>()?;
         let product = args
             .get("product")
             .map_or_else(String::new, |product| as_text(Some(product)));
-        let watermark = arg(args, "watermark").filter(|mark| is_truthy(Some(mark)));
+        let watermark = find_arg(args, "watermark").filter(|mark| is_truthy(Some(mark)));
         Ok(Session {
             records,
             datasets,
             product,
-            active: account_of(args.get("active")),
-            now: now_of(args)?,
+            active: read_account(args.get("active")),
+            now: read_now(args)?,
             watermark: watermark.map_or(Ok(0), |mark| to_int(Some(mark)))?,
             random: &*self.random,
-            minimum_gap: float_of(
+            minimum_gap: read_float(
                 args.get("minimumGap").filter(|gap| is_truthy(Some(gap))),
                 0.0,
             )?,
-            warn_at: float_of(arg(args, "warnAt"), f64::INFINITY)?,
+            warn_at: read_float(find_arg(args, "warnAt"), f64::INFINITY)?,
         })
     }
 }
 
-fn protocol(_: &DataMethods, _: &Args) -> Result<Value, Error> {
+fn describe_protocol(_: &DataMethods, _: &Args) -> Result<Value, Error> {
     Ok(json!({ "protocol": PROTOCOL, "version": env!("CARGO_PKG_VERSION") }))
 }
 
 fn open(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let records = methods.records(args.get("folder"))?;
+    let records = methods.open_records(args.get("folder"))?;
     records.clear_temporary();
     Ok(json!({ "outcome": settle(records)?.1.as_str() }))
 }
 
 fn read(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let store = as_settled(methods.records(args.get("folder"))?)?;
-    match store.read(key_arg(args)?)? {
+    let store = as_settled(methods.open_records(args.get("folder"))?)?;
+    match store.read(read_key(args)?)? {
         Some(value) => Ok(json!({ "value": value })),
         None => Ok(json!({})),
     }
 }
 
 fn write(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let store = methods.settled(args.get("folder"))?;
-    store.write(key_arg(args)?, args.get("value").unwrap_or(&Value::Null))?;
+    let store = methods.recover_records(args.get("folder"))?;
+    store.write(read_key(args)?, args.get("value").unwrap_or(&Value::Null))?;
     Ok(json!({}))
 }
 
 fn remove(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
     methods
-        .settled(args.get("folder"))?
-        .remove(key_arg(args)?, true)?;
+        .recover_records(args.get("folder"))?
+        .remove(read_key(args)?, true)?;
     Ok(json!({}))
 }
 
 fn list(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let keys = as_settled(methods.records(args.get("folder"))?)?.sorted_keys()?;
+    let keys = as_settled(methods.open_records(args.get("folder"))?)?.sorted_keys()?;
     Ok(json!({ "keys": keys }))
 }
 
 fn measure(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let sizes = as_settled(methods.records(args.get("folder"))?)?.sizes()?;
+    let sizes = as_settled(methods.open_records(args.get("folder"))?)?.sizes()?;
     let sizes: Map<String, Value> = sizes
         .into_iter()
         .map(|(key, size)| (key, size.into()))
@@ -316,8 +309,8 @@ fn measure(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
 }
 
 fn commit_changes(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let store = methods.settled(args.get("folder"))?;
-    let changes = items_or_none(args.get("changes"))?
+    let store = methods.recover_records(args.get("folder"))?;
+    let changes = list_items_or_empty(args.get("changes"))?
         .iter()
         .map(Change::parse)
         .collect::<Result<Vec<_>, Refused>>()?;
@@ -325,10 +318,8 @@ fn commit_changes(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
     Ok(json!({}))
 }
 
-/// Writes a capture as a backup file through a synced temporary file and a rename, and answers
-/// only after the file reads back and verifies. A name that already exists is refused.
-fn export(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let path = methods.file(args)?;
+fn export_capture(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let path = methods.backup_path(args)?;
     let container = match args.get("container").and_then(Value::as_str) {
         Some("archive") => Some(Container::Archive),
         Some("text") => Some(Container::Text),
@@ -343,23 +334,22 @@ fn export(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
     Ok(json!({ "size": export_backup(&path, capture, container)? }))
 }
 
-/// A backup file read within limits and verified, as the capture an import takes.
-fn backup_read(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let path = methods.file(args)?;
-    let products = items_or_none(args.get("products"))?;
+fn read_backup(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let path = methods.backup_path(args)?;
+    let products = list_items_or_empty(args.get("products"))?;
     let products: Vec<&str> = products.iter().filter_map(Value::as_str).collect();
-    let limit = backup_limit(args.get("maxBytes")).filter(|limit| *limit > 0);
-    let captured = read_backup_file(&path, &products, arg(args, "scope"), limit)?;
+    let limit = read_byte_limit(args.get("maxBytes")).filter(|limit| *limit > 0);
+    let captured = read_backup_file(&path, &products, find_arg(args, "scope"), limit)?;
     Ok(json!({ "capture": captured }))
 }
 
 fn capture_folder(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
-    Ok(json!({ "capture": capture(&session, &options(args, "options")?)? }))
+    let session = methods.open_session(args)?;
+    Ok(json!({ "capture": capture(&session, &read_options(args, "options")?)? }))
 }
 
-fn snapshot(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
+fn take_snapshot(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let session = methods.open_session(args)?;
     let partial = json!({ "all": true, "partial": is_truthy(args.get("partial")) });
     let kind = as_text(args.get("kind"));
     let counts = args.get("counts").cloned();
@@ -369,12 +359,12 @@ fn snapshot(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
     Ok(json!({ "snapshot": taken }))
 }
 
-fn snapshot_list(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    Ok(json!({ "snapshots": methods.session(args)?.snapshots().index()? }))
+fn list_snapshots(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    Ok(json!({ "snapshots": methods.open_session(args)?.snapshots().index()? }))
 }
 
-fn snapshot_remove(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
+fn remove_snapshot(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let session = methods.open_session(args)?;
     match args.get("id") {
         Some(Value::String(id)) => session.snapshots().remove(id)?,
         other => {
@@ -386,74 +376,77 @@ fn snapshot_remove(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
     Ok(json!({}))
 }
 
-fn snapshot_read(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
+fn read_snapshot(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let session = methods.open_session(args)?;
     Ok(json!({ "capture": session.snapshots().read(&as_text(args.get("id")))? }))
 }
 
-fn import_plan(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
+fn plan_import(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let session = methods.open_session(args)?;
     let capture = args.get("capture").unwrap_or(&Value::Null);
-    Ok(json!({ "preview": preview_capture(&session, capture, &options(args, "options")?)? }))
+    Ok(json!({ "preview": preview_capture(&session, capture, &read_options(args, "options")?)? }))
 }
 
 fn import(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
+    let session = methods.open_session(args)?;
     let capture = args.get("capture").unwrap_or(&Value::Null);
-    Ok(json!({ "report": import_capture(&session, capture, &options(args, "options")?)? }))
+    Ok(json!({ "report": import_capture(&session, capture, &read_options(args, "options")?)? }))
 }
 
 fn restore(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
+    let session = methods.open_session(args)?;
     let id = args.get("id").unwrap_or(&Value::Null);
-    Ok(json!({ "report": restore_snapshot(&session, id, &options(args, "options")?)? }))
+    Ok(json!({ "report": restore_snapshot(&session, id, &read_options(args, "options")?)? }))
 }
 
 fn reset(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
-    Ok(json!({ "removed": reset_data(&session, &options(args, "options")?)? }))
+    let session = methods.open_session(args)?;
+    Ok(json!({ "removed": reset_data(&session, &read_options(args, "options")?)? }))
 }
 
 fn recover(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let session = methods.session(args)?;
-    Ok(json!({ "report": recover_at_start(&session, arg(args, "only"))? }))
+    let session = methods.open_session(args)?;
+    Ok(json!({ "report": recover_data(&session, find_arg(args, "only"))? }))
 }
 
-fn history_write(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let dataset = methods.dataset(arg(args, "dataset"))?;
-    let session = methods.session(args)?;
-    let parts = items_or_none(args.get("parts"))?;
-    history::write_parts(&session, dataset, &account_of(args.get("account")), parts)?;
+fn write_history(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let dataset = methods.find_dataset(find_arg(args, "dataset"))?;
+    let session = methods.open_session(args)?;
+    let parts = list_items_or_empty(args.get("parts"))?;
+    history::write_parts(&session, dataset, &read_account(args.get("account")), parts)?;
     Ok(json!({}))
 }
 
-fn history_query(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let dataset = methods.dataset(arg(args, "dataset"))?;
-    let session = methods.session(args)?;
-    let results = history::query_range(&session, dataset, &options(args, "query")?)?;
+fn query_history(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let dataset = methods.find_dataset(find_arg(args, "dataset"))?;
+    let session = methods.open_session(args)?;
+    let results = history::query_range(&session, dataset, &read_options(args, "query")?)?;
     Ok(json!({ "results": results }))
 }
 
-fn history_consolidate(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let dataset = methods.dataset(arg(args, "dataset"))?;
-    let session = methods.session(args)?;
+fn consolidate_history(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let dataset = methods.find_dataset(find_arg(args, "dataset"))?;
+    let session = methods.open_session(args)?;
     let month = as_text(args.get("month"));
-    let changed = history::consolidate(&session, dataset, &month, arg(args, "account"))?;
+    let changed = history::consolidate(&session, dataset, &month, find_arg(args, "account"))?;
     Ok(json!({ "changed": changed }))
 }
 
-fn history_retain(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let dataset = methods.dataset(arg(args, "dataset"))?;
-    let session = methods.session(args)?;
-    let kept = (to_int(arg(args, "daily"))?, to_int(arg(args, "monthly"))?);
+fn retain_history(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let dataset = methods.find_dataset(find_arg(args, "dataset"))?;
+    let session = methods.open_session(args)?;
+    let kept = (
+        to_int(find_arg(args, "daily"))?,
+        to_int(find_arg(args, "monthly"))?,
+    );
     let month = as_text(args.get("month"));
-    let changed = history::retain(&session, dataset, kept, &month, arg(args, "account"))?;
+    let changed = history::retain(&session, dataset, kept, &month, find_arg(args, "account"))?;
     Ok(json!({ "changed": changed }))
 }
 
-fn history_remove(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let dataset = methods.dataset(arg(args, "dataset"))?;
-    let session = methods.session(args)?;
+fn remove_history(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let dataset = methods.find_dataset(find_arg(args, "dataset"))?;
+    let session = methods.open_session(args)?;
     let at = match args.get("at") {
         Some(at @ (Value::Number(_) | Value::Bool(_))) => at.clone(),
         _ => json!(session.now),
@@ -461,23 +454,23 @@ fn history_remove(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
     let changed = history::remove_history(
         &session,
         dataset,
-        arg(args, "range"),
+        find_arg(args, "range"),
         &at,
-        arg(args, "account"),
+        find_arg(args, "account"),
     )?;
     Ok(json!({ "changed": changed }))
 }
 
-fn history_merge(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
-    let dataset = methods.dataset(arg(args, "dataset"))?;
-    let session = methods.session(args)?;
-    let segments = items_or_none(args.get("segments"))?;
+fn merge_history(methods: &DataMethods, args: &Args) -> Result<Value, Error> {
+    let dataset = methods.find_dataset(find_arg(args, "dataset"))?;
+    let session = methods.open_session(args)?;
+    let segments = list_items_or_empty(args.get("segments"))?;
     history::merge_history(&session, dataset, &segments, is_truthy(args.get("revive")))?;
     Ok(json!({}))
 }
 
 const METHODS: &[(&str, Method)] = &[
-    ("data_protocol", protocol),
+    ("data_protocol", describe_protocol),
     ("data_open", open),
     ("data_read", read),
     ("data_write", write),
@@ -485,22 +478,22 @@ const METHODS: &[(&str, Method)] = &[
     ("data_list", list),
     ("data_measure", measure),
     ("data_commit", commit_changes),
-    ("data_export", export),
-    ("data_backup_read", backup_read),
+    ("data_export", export_capture),
+    ("data_backup_read", read_backup),
     ("data_capture", capture_folder),
-    ("data_snapshot", snapshot),
-    ("data_snapshots", snapshot_list),
-    ("data_snapshot_remove", snapshot_remove),
-    ("data_snapshot_read", snapshot_read),
-    ("data_import_plan", import_plan),
+    ("data_snapshot", take_snapshot),
+    ("data_snapshots", list_snapshots),
+    ("data_snapshot_remove", remove_snapshot),
+    ("data_snapshot_read", read_snapshot),
+    ("data_import_plan", plan_import),
     ("data_import", import),
     ("data_restore", restore),
     ("data_reset", reset),
     ("data_recover", recover),
-    ("data_history_write", history_write),
-    ("data_history_query", history_query),
-    ("data_history_consolidate", history_consolidate),
-    ("data_history_retain", history_retain),
-    ("data_history_remove", history_remove),
-    ("data_history_merge", history_merge),
+    ("data_history_write", write_history),
+    ("data_history_query", query_history),
+    ("data_history_consolidate", consolidate_history),
+    ("data_history_retain", retain_history),
+    ("data_history_remove", remove_history),
+    ("data_history_merge", merge_history),
 ];

@@ -1,15 +1,12 @@
 use flate2::{Decompress, DecompressError, FlushDecompress, Status};
 
 pub(crate) enum Inflated {
-    /// The whole stream, within the limit.
     Whole(Vec<u8>),
-    /// More than the limit.
     Over,
-    /// The stream ended before its end.
     Cut,
 }
 
-/// A deflate stream, the zlib format when `zlib`, unpacked up to `limit` bytes and no further.
+// The zlib format when `zlib`, otherwise the bare stream a ZIP holds.
 pub(crate) fn inflate(data: &[u8], zlib: bool, limit: usize) -> Result<Inflated, DecompressError> {
     let mut stream = Decompress::new(zlib);
     let mut out = Vec::new();

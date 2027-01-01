@@ -1,89 +1,59 @@
 import { DataError, done, fail, type Outcome, succeed } from "../errors";
 import type { Clock } from "../ports";
 import { systemClock } from "../system";
-import { keptList, keptOf, keptResponse, surplus, total } from "./box";
-import { type Held, heldImages } from "./held";
-import { type ArtLimits, artLimits } from "./limits";
+import { buildKeptResponse, findSurplus, listKept, readKept, sumBytes } from "./box";
+import { createHeldImages, type Held } from "./held";
+import { type ArtLimits, checkLimits } from "./limits";
 import type { ArtBlob, ArtBox, ArtPorts } from "./ports";
 
-/** What an art store holds now. */
 export interface ArtMeasure {
-  /** Images held in memory. */
   readonly held: number;
-  /** Bytes held in memory. */
   readonly heldBytes: number;
-  /** Images kept on disk. */
   readonly kept: number;
-  /** Bytes kept on disk. */
   readonly keptBytes: number;
 }
 
-/** Where an art store keeps images, which ones and within what. */
 export interface ArtOptions<B extends ArtBlob = ArtBlob> {
-  /** The origins whose images are kept, such as `https://images.example.com`; others pass through. */
   readonly origins: readonly string[];
-  /** The platform's objects; without them, nothing is kept and every address passes through. */
   readonly ports: ArtPorts<B> | undefined;
-  /** The box on disk, 1 to 64 letters, digits, `.`, `-` and `_`; stores of one name share it. */
   readonly name?: string;
-  /** Any limit to change from {@link ART_LIMITS}. */
   readonly limits?: Partial<ArtLimits>;
-  /** Wall time, for the age of kept images; the system's when left out. */
   readonly clock?: Pick<Clock, "now">;
 }
 
-/** Remote images kept in memory and on disk, each shown through an address of its own. */
 export interface ArtStore {
-  /** The box's name. */
   readonly name: string;
-  /**
-   * The address that shows an image held in memory, at once; none when it is not held. A held
-   * image counts as shown and moves to the most recent end of memory.
-   */
   peek(address: string): string | undefined;
-  /**
-   * The address to show for an image: one in memory when the image is held or kept, or once it is
-   * downloaded and kept; the address itself when its origin is not kept or the image cannot be.
-   * Never rejects.
-   */
+  /** Never rejects: gives the address itself when the image cannot be kept. */
   ask(address: string): Promise<string>;
-  /** Keeps an image in the background, as {@link ArtStore.ask} would. */
   keep(address: string): void;
-  /** Holds the newest kept images in memory, up to `count` and the memory limits; answers how many. */
   warm(count?: number): Promise<number>;
-  /** Removes kept images that are too old or past the limits; answers how many went. */
   expire(): Promise<Outcome<number>>;
-  /** Lets go of every image, in memory and on disk. */
   clear(): Promise<Outcome>;
-  /** Counts what is held and kept. */
   measure(): Promise<Outcome<ArtMeasure>>;
-  /**
-   * Lets go of the memory and stops: every later call gives addresses back and touches nothing on
-   * disk.
-   */
   end(): void;
 }
 
 const NAME = /^[A-Za-z0-9._-]{1,64}$/;
 const ORIGIN = /^https?:\/\/[^/?#\s]+$/;
-const LONGEST = 2048;
-const NONE: ArtMeasure = { held: 0, heldBytes: 0, kept: 0, keptBytes: 0 };
+const MAX_ADDRESS_LENGTH = 2048;
+const EMPTY_MEASURE: ArtMeasure = { held: 0, heldBytes: 0, kept: 0, keptBytes: 0 };
 const unavailable = fail("unavailable");
 
-function boxName(name = "data-art-1"): string {
+function checkName(name = "data-art-1"): string {
   if (!NAME.test(name)) throw new DataError("invalid-key", { name });
   return name;
 }
 
-function acceptor(origins: readonly string[]): (address: string) => boolean {
+function createAcceptor(origins: readonly string[]): (address: string) => boolean {
   const bad = origins.find((origin) => !ORIGIN.test(origin));
   if (bad !== undefined) throw new DataError("bad-value", { origin: bad });
   const starts = origins.map((origin) => `${origin}/`);
   return (address) =>
-    address.length <= LONGEST && starts.some((start) => address.startsWith(start));
+    address.length <= MAX_ADDRESS_LENGTH && starts.some((start) => address.startsWith(start));
 }
 
-const passing = (name: string): ArtStore => ({
+const createPassThrough = (name: string): ArtStore => ({
   name,
   peek: () => undefined,
   ask: (address) => Promise.resolve(address),
@@ -91,34 +61,16 @@ const passing = (name: string): ArtStore => ({
   warm: () => Promise.resolve(0),
   expire: () => Promise.resolve(succeed(0)),
   clear: () => Promise.resolve(done),
-  measure: () => Promise.resolve(succeed(NONE)),
+  measure: () => Promise.resolve(succeed(EMPTY_MEASURE)),
   end: () => undefined,
 });
 
-/**
- * Opens a store for remote images: each one asked for is downloaded once, without credentials,
- * held in memory behind an address of its own and kept on disk for the next start. Kept images
- * are downloaded again after a week and removed after a month, and every count and size has a
- * limit ({@link ART_LIMITS}). Only addresses under the given origins are kept.
- *
- * @throws {DataError} `invalid-key` for a bad name, `bad-value` for a bad origin or limit.
- *
- * @example
- * ```ts
- * import { openArt, systemArtPorts } from "@shelveslabs/data/art";
- *
- * const art = openArt({ origins: ["https://images.example.com"], ports: systemArtPorts() });
- * const address = "https://images.example.com/covers/12.jpg";
- * image.src = art.peek(address) ?? address;
- * image.src = await art.ask(address);
- * ```
- */
 export function openArt<B extends ArtBlob>(options: ArtOptions<B>): ArtStore {
-  const name = boxName(options.name);
-  const accepts = acceptor(options.origins);
-  const limits = artLimits(options.limits);
-  if (!options.ports) return passing(name);
-  return new Keeper(name, accepts, limits, options.ports, options.clock ?? systemClock());
+  const name = checkName(options.name);
+  const accepts = createAcceptor(options.origins);
+  const limits = checkLimits(options.limits);
+  if (!options.ports) return createPassThrough(name);
+  return new ArtKeeper(name, accepts, limits, options.ports, options.clock ?? systemClock());
 }
 
 interface Tally {
@@ -126,7 +78,7 @@ interface Tally {
   bytes: number;
 }
 
-class Keeper<B extends ArtBlob> implements ArtStore {
+class ArtKeeper<B extends ArtBlob> implements ArtStore {
   private readonly held: Held<B>;
   private readonly asking = new Map<string, Promise<string>>();
   private readonly refreshing = new Set<string>();
@@ -143,7 +95,7 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     private readonly ports: ArtPorts<B>,
     private readonly clock: Pick<Clock, "now">,
   ) {
-    this.held = heldImages(ports, limits);
+    this.held = createHeldImages(ports, limits);
   }
 
   peek(address: string): string | undefined {
@@ -153,7 +105,7 @@ class Keeper<B extends ArtBlob> implements ArtStore {
   ask(address: string): Promise<string> {
     if (this.ended || !this.accepts(address)) return Promise.resolve(address);
     const url = this.held.get(address);
-    return url ? Promise.resolve(url) : this.once(address);
+    return url ? Promise.resolve(url) : this.loadOnce(address);
   }
 
   keep(address: string): void {
@@ -164,7 +116,6 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     const box = await this.open();
     if (!box || this.ended) return 0;
     const keys = await box.keys().catch(() => []);
-    // Oldest of the chosen first, so the newest are the last to leave memory.
     const from = keys.length - Math.max(0, Math.min(count, this.limits.held));
     let warmed = 0;
     for (const { url } of keys.slice(from)) {
@@ -198,10 +149,10 @@ class Keeper<B extends ArtBlob> implements ArtStore {
   async measure(): Promise<Outcome<ArtMeasure>> {
     const memory = { held: this.held.count, heldBytes: this.held.bytes };
     const box = this.ended ? undefined : await this.open();
-    if (!box) return succeed({ ...NONE, ...memory });
+    if (!box) return succeed({ ...EMPTY_MEASURE, ...memory });
     try {
-      const list = await keptList(box);
-      return succeed({ ...memory, kept: list.length, keptBytes: total(list) });
+      const list = await listKept(box);
+      return succeed({ ...memory, kept: list.length, keptBytes: sumBytes(list) });
     } catch {
       return unavailable;
     }
@@ -218,7 +169,7 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     return this.box;
   }
 
-  private once(address: string): Promise<string> {
+  private loadOnce(address: string): Promise<string> {
     let asked = this.asking.get(address);
     if (!asked) {
       asked = this.load(address)
@@ -231,11 +182,11 @@ class Keeper<B extends ArtBlob> implements ArtStore {
 
   private async load(address: string): Promise<string> {
     const generation = this.generation;
-    const kept = await this.fromBox(address);
+    const kept = await this.readBox(address);
     if (kept) return this.show(address, kept);
     const blob = await this.download(address);
     if (!blob) return address;
-    void this.store(address, blob, generation, false);
+    void this.storeBlob(address, blob, generation, false);
     return this.show(address, blob);
   }
 
@@ -243,11 +194,11 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     return this.ended ? address : this.held.hold(address, blob);
   }
 
-  private async fromBox(address: string): Promise<B | undefined> {
+  private async readBox(address: string): Promise<B | undefined> {
     const box = await this.open();
     const response = await box?.match(address).catch(() => undefined);
     if (!box || !response) return undefined;
-    const age = this.clock.now() - keptOf(address, response).at;
+    const age = this.clock.now() - readKept(address, response).at;
     if (age > this.limits.keptFor) {
       await box.delete(address).catch(() => false);
       return undefined;
@@ -263,9 +214,8 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     return blob.size > 0 && blob.size <= this.limits.imageBytes ? blob : undefined;
   }
 
-  // A clear since the download began leaves its image out of the box. A copy that replaces one
-  // already there leaves the count as it was.
-  private async store(
+  // A clear since the download began leaves its image out.
+  private async storeBlob(
     address: string,
     blob: B,
     generation: number,
@@ -274,10 +224,10 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     const box = await this.open();
     if (!box || generation !== this.generation || this.ended) return;
     try {
-      await box.put(address, keptResponse(this.ports, blob, this.clock.now()));
-      if (!replaces) this.counted(blob.size);
+      await box.put(address, buildKeptResponse(this.ports, blob, this.clock.now()));
+      if (!replaces) this.countStored(blob.size);
     } catch {
-      // A full disk or a box that went away leaves the image in memory only.
+      // A full disk leaves the image in memory only.
     }
   }
 
@@ -287,7 +237,7 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     const generation = this.generation;
     try {
       const blob = await this.download(address);
-      if (blob) await this.store(address, blob, generation, true);
+      if (blob) await this.storeBlob(address, blob, generation, true);
     } catch {
       // The kept copy stays until the next try.
     } finally {
@@ -295,7 +245,7 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     }
   }
 
-  private counted(bytes: number): void {
+  private countStored(bytes: number): void {
     const tally = this.tally;
     if (tally) {
       tally.count += 1;
@@ -309,7 +259,7 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     if (this.held.has(address)) return false;
     const response = await box.match(address).catch(() => undefined);
     const fresh =
-      response && this.clock.now() - keptOf(address, response).at <= this.limits.keptFor;
+      response && this.clock.now() - readKept(address, response).at <= this.limits.keptFor;
     if (!fresh || this.ended) return false;
     this.held.hold(address, await response.blob());
     return true;
@@ -319,10 +269,10 @@ class Keeper<B extends ArtBlob> implements ArtStore {
     const box = await this.open();
     if (!box) return succeed(0);
     try {
-      const list = await keptList(box);
-      const gone = surplus(list, this.limits, this.clock.now());
+      const list = await listKept(box);
+      const gone = findSurplus(list, this.limits, this.clock.now());
       await Promise.all(gone.map((kept) => box.delete(kept.address)));
-      this.tally = { count: list.length - gone.length, bytes: total(list) - total(gone) };
+      this.tally = { count: list.length - gone.length, bytes: sumBytes(list) - sumBytes(gone) };
       return succeed(gone.length);
     } catch {
       return unavailable;

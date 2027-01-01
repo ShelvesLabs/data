@@ -1,6 +1,3 @@
-//! History: counts, sums and readings per local day, kept in one segment per month and per
-//! year, joined, folded, queried and removed the way the renderer does it.
-
 mod fold;
 mod periods;
 mod query;

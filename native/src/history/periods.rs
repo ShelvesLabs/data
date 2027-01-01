@@ -1,8 +1,6 @@
-//! Local days, months and years as text, and the half-open ranges between days.
-
 use serde_json::{Value, json};
 
-use crate::values::{between, compare, field, head, larger, smaller};
+use crate::values::{compare, field, pick_larger, pick_smaller, slice_chars, take_chars};
 use crate::{Error, Refused};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -12,8 +10,7 @@ pub(crate) enum Level {
     Year,
 }
 
-/// A period's level by its length: ten characters a day, seven a month, any other a year.
-pub(crate) fn level_of(period: &Value) -> Result<Level, Error> {
+pub(crate) fn period_level(period: &Value) -> Result<Level, Error> {
     let length = match period {
         Value::String(text) => text.chars().count(),
         Value::Array(items) => items.len(),
@@ -27,7 +24,7 @@ pub(crate) fn level_of(period: &Value) -> Result<Level, Error> {
     })
 }
 
-fn days_in(year: i64, month: i64) -> i64 {
+fn count_days(year: i64, month: i64) -> i64 {
     match month {
         2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
         2 => 28,
@@ -36,12 +33,11 @@ fn days_in(year: i64, month: i64) -> i64 {
     }
 }
 
-fn number(text: &str) -> Option<i64> {
+fn parse_number(text: &str) -> Option<i64> {
     text.trim().parse().ok()
 }
 
-/// A `YYYY-MM-DD` day a date holds: years 1 to 9999.
-fn day_of(text: &str) -> Option<(i64, i64, i64)> {
+fn parse_day(text: &str) -> Option<(i64, i64, i64)> {
     let bytes = text.as_bytes();
     let digits = |range: std::ops::Range<usize>| bytes[range].iter().all(u8::is_ascii_digit);
     let shaped = bytes.len() == 10 && bytes[4] == b'-' && bytes[7] == b'-';
@@ -49,15 +45,16 @@ fn day_of(text: &str) -> Option<(i64, i64, i64)> {
         return None;
     }
     let (year, month, day) = (
-        number(&text[..4])?,
-        number(&text[5..7])?,
-        number(&text[8..])?,
+        parse_number(&text[..4])?,
+        parse_number(&text[5..7])?,
+        parse_number(&text[8..])?,
     );
-    let valid = year >= 1 && (1..=12).contains(&month) && (1..=days_in(year, month)).contains(&day);
+    let valid =
+        year >= 1 && (1..=12).contains(&month) && (1..=count_days(year, month)).contains(&day);
     valid.then_some((year, month, day))
 }
 
-fn is_shape(text: &str) -> bool {
+fn has_period_shape(text: &str) -> bool {
     let bytes = text.as_bytes();
     let digit_at = |at: usize| bytes[at].is_ascii_digit();
     let shaped = match bytes.len() {
@@ -69,22 +66,21 @@ fn is_shape(text: &str) -> bool {
     shaped && (0..4).all(digit_at)
 }
 
-fn start_of(period: &str) -> String {
-    head(&format!("{period}-01-01"), 10).to_string()
+fn first_day(period: &str) -> String {
+    take_chars(&format!("{period}-01-01"), 10).to_string()
 }
 
-/// Whether a period is a real day, month or year.
 pub(crate) fn is_period(period: Option<&Value>) -> bool {
     let Some(text) = period.and_then(Value::as_str) else {
         return false;
     };
     // Years before 100 do not read back the same through the renderer's dates.
-    is_shape(text) && day_of(&start_of(text)).is_some_and(|(year, _, _)| year >= 100)
+    has_period_shape(text) && parse_day(&first_day(text)).is_some_and(|(year, _, _)| year >= 100)
 }
 
-fn day_after(start: &str) -> Result<String, Error> {
-    let (year, month, day) = day_of(start).ok_or(Error::Invalid)?;
-    let (year, month, day) = match (day == days_in(year, month), month == 12) {
+fn next_day(start: &str) -> Result<String, Error> {
+    let (year, month, day) = parse_day(start).ok_or(Error::Invalid)?;
+    let (year, month, day) = match (day == count_days(year, month), month == 12) {
         (false, _) => (year, month, day + 1),
         (true, false) => (year, month + 1, 1),
         (true, true) => (year + 1, 1, 1),
@@ -95,7 +91,7 @@ fn day_after(start: &str) -> Result<String, Error> {
     Ok(format!("{year:04}-{month:02}-{day:02}"))
 }
 
-fn month_after(year: i64, month: i64) -> Result<String, Error> {
+fn next_month(year: i64, month: i64) -> Result<String, Error> {
     let year = year + month.div_euclid(12);
     if !(1..=9999).contains(&year) {
         return Err(Error::Invalid);
@@ -103,14 +99,13 @@ fn month_after(year: i64, month: i64) -> Result<String, Error> {
     Ok(format!("{year:04}-{:02}-01", month.rem_euclid(12) + 1))
 }
 
-/// The days a period covers, as a range.
 pub(crate) fn period_range(period: &str) -> Result<Value, Error> {
-    let start = start_of(period);
-    let year = number(head(&start, 4)).ok_or(Error::Invalid)?;
-    let month = number(between(&start, 5, 7)).ok_or(Error::Invalid)?;
-    let end = match level_of(&Value::from(period))? {
-        Level::Day => day_after(&start)?,
-        Level::Month => month_after(year, month)?,
+    let start = first_day(period);
+    let year = parse_number(take_chars(&start, 4)).ok_or(Error::Invalid)?;
+    let month = parse_number(slice_chars(&start, 5, 7)).ok_or(Error::Invalid)?;
+    let end = match period_level(&Value::from(period))? {
+        Level::Day => next_day(&start)?,
+        Level::Month => next_month(year, month)?,
         Level::Year => format!("{}-01-01", year + 1),
     };
     Ok(json!({ "from": start, "to": end }))
@@ -124,7 +119,7 @@ fn to(range: &Value) -> Result<&Value, Error> {
     field(range, "to")
 }
 
-pub(crate) fn inside(inner: &Value, outer: &Value) -> Result<bool, Error> {
+pub(crate) fn is_inside(inner: &Value, outer: &Value) -> Result<bool, Error> {
     Ok(compare(from(inner)?, from(outer)?)?.is_ge() && compare(to(inner)?, to(outer)?)?.is_le())
 }
 
@@ -138,8 +133,7 @@ fn is_day(end: Option<&Value>) -> bool {
         && is_period(end)
 }
 
-/// The range when both ends are days and it is not empty.
-pub(crate) fn checked_range(raw: Option<&Value>) -> Result<Value, Error> {
+pub(crate) fn check_range(raw: Option<&Value>) -> Result<Value, Error> {
     let ends = match raw {
         Some(Value::Object(map)) => [map.get("from"), map.get("to")],
         _ => [None, None],
@@ -159,27 +153,25 @@ pub(crate) fn checked_range(raw: Option<&Value>) -> Result<Value, Error> {
     Ok(json!({ "from": start, "to": end }))
 }
 
-fn text_of(value: &Value) -> Result<&str, Error> {
+fn require_text(value: &Value) -> Result<&str, Error> {
     value.as_str().ok_or(Error::Invalid)
 }
 
-/// The months a range touches, in order.
-pub(crate) fn months_of(span: &Value) -> Result<Vec<String>, Error> {
-    let end = text_of(to(span)?)?;
+pub(crate) fn list_months(span: &Value) -> Result<Vec<String>, Error> {
+    let end = require_text(to(span)?)?;
     let mut months = Vec::new();
-    let mut month = head(text_of(from(span)?)?, 7).to_string();
+    let mut month = take_chars(require_text(from(span)?)?, 7).to_string();
     while month.as_str() < end {
         let next = period_range(&month)?;
         months.push(month);
-        month = head(text_of(to(&next)?)?, 7).to_string();
+        month = take_chars(require_text(to(&next)?)?, 7).to_string();
     }
     Ok(months)
 }
 
-/// The years a range touches, in order.
-pub(crate) fn years_of(span: &Value) -> Result<Vec<String>, Error> {
-    let end = text_of(to(span)?)?;
-    let mut year = number(head(text_of(from(span)?)?, 4)).ok_or(Error::Invalid)?;
+pub(crate) fn list_years(span: &Value) -> Result<Vec<String>, Error> {
+    let end = require_text(to(span)?)?;
+    let mut year = parse_number(take_chars(require_text(from(span)?)?, 4)).ok_or(Error::Invalid)?;
     let mut years = Vec::new();
     while format!("{year}-01-01").as_str() < end {
         years.push(year.to_string());
@@ -188,13 +180,12 @@ pub(crate) fn years_of(span: &Value) -> Result<Vec<String>, Error> {
     Ok(years)
 }
 
-/// Joins overlapping or touching ranges, in order.
-pub(crate) fn joined(ranges: Vec<Value>) -> Result<Vec<Value>, Error> {
+pub(crate) fn join_ranges(ranges: Vec<Value>) -> Result<Vec<Value>, Error> {
     let mut out: Vec<Value> = Vec::new();
-    for span in crate::values::sorted_by(ranges, |item| from(item).cloned())? {
+    for span in crate::values::sort_by(ranges, |item| from(item).cloned())? {
         match out.last_mut() {
             Some(last) if compare(from(&span)?, to(last)?)?.is_le() => {
-                let end = larger(to(last)?, to(&span)?)?;
+                let end = pick_larger(to(last)?, to(&span)?)?;
                 *last = json!({ "from": from(last)?, "to": end });
             }
             _ => out.push(span),
@@ -203,16 +194,14 @@ pub(crate) fn joined(ranges: Vec<Value>) -> Result<Vec<Value>, Error> {
     Ok(out)
 }
 
-/// The part of a range inside another, if any.
-pub(crate) fn clipped(span: &Value, within: &Value) -> Result<Option<Value>, Error> {
-    let start = larger(from(span)?, from(within)?)?;
-    let end = smaller(to(span)?, to(within)?)?;
+pub(crate) fn clip_range(span: &Value, within: &Value) -> Result<Option<Value>, Error> {
+    let start = pick_larger(from(span)?, from(within)?)?;
+    let end = pick_smaller(to(span)?, to(within)?)?;
     let part = compare(&start, &end)?.is_lt();
     Ok(part.then(|| json!({ "from": start, "to": end })))
 }
 
-/// What is left of a range once another is taken out.
-pub(crate) fn without(span: &Value, cut: &Value) -> Result<Vec<Value>, Error> {
+pub(crate) fn cut_range(span: &Value, cut: &Value) -> Result<Vec<Value>, Error> {
     if !overlaps(span, cut)? {
         return Ok(vec![span.clone()]);
     }

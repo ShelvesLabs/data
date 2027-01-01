@@ -17,7 +17,6 @@ export const there: Origin = { device: "laptop", epoch: 1 };
 
 export const at = (text: string) => Date.parse(text);
 
-/** A schedule the test runs by hand. */
 export function handSchedule() {
   const due: (() => void)[] = [];
   const schedule: Schedule = (run) => {
@@ -55,7 +54,6 @@ export async function historyAt(
   return { data, store, clock, writer };
 }
 
-/** Records each entry, then flushes. */
 export async function wrote(writer: RecordWriter, entries: readonly Entry[]) {
   for (const entry of entries) unwrap(writer.record(entry));
   unwrap(await writer.flush());

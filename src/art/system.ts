@@ -8,13 +8,6 @@ interface Platform {
   setTimeout?: (run: () => void, milliseconds: number) => unknown;
 }
 
-/**
- * The platform's download, object addresses, responses, boxes on disk and timer, when it has the
- * first three; `undefined` otherwise, so a store opened with it passes every address through.
- *
- * @param page - The page whose platform it is, such as another window; the one this code runs in
- * when left out.
- */
 export function systemArtPorts(page: object = globalThis): ArtPorts | undefined {
   const place = page as Partial<Platform>;
   const { fetch, URL: urls, Response, caches, setTimeout } = place;

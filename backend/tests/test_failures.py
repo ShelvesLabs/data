@@ -21,7 +21,6 @@ from .shared import InFolder, contents
 LONG = "x" * 300
 OLD = {"goes": LONG, "grows": "a", "shrinks": LONG}
 NEW = {"comes": "b", "grows": LONG, "shrinks": "a"}
-# Two keys change twice: the last change of each wins.
 CHANGES = [
     {"key": "grows", "value": "first"},
     {"key": "goes", "value": "first"},
@@ -32,12 +31,10 @@ FULL = OSError(errno.ENOSPC, "full")
 
 
 class Stopped(BaseException):
-    """The process gone: nothing after it runs."""
+    pass
 
 
 class Disk:
-    """Every write, sync, rename and removal of the package, counted; `fails` says which stop."""
-
     def __init__(self, fails, error=FULL):
         self.calls = 0
         self._fails = fails
@@ -101,7 +98,6 @@ class Failures(InFolder):
         return {key: self.call("data_read", key=key)["value"] for key in keys}
 
     def sweep(self, run):
-        """Runs with each kind of failure at each call, until a run ends before its failure."""
         for name, failing in FAILING.items():
             at = calls = 1
             while calls >= at:
@@ -132,7 +128,6 @@ class Failures(InFolder):
             self.assertGreater(reached, 30)
 
     def stopped(self, at, undoing, room):
-        """Whether the commit got as far as the stop."""
         self.seed()
 
         def fails(call):
@@ -184,10 +179,7 @@ class Failures(InFolder):
         self.assertGreater(at, 40)
 
     def beside(self, other, at):
-        """Opens the folder while another process's commit waits before a call; whether it got
-        that far."""
         self.seed()
-        # The staged value of a commit refused before its journal cannot go.
         with Disk(lambda call: call > 4):
             self.assertFalse(self.call("data_commit", changes=CHANGES)["ok"])
         print(json.dumps([str(self.folder), at, CHANGES]), file=other.stdin, flush=True)
@@ -245,7 +237,6 @@ class Failures(InFolder):
                 self.assertEqual(contents(self.records), NEW if answer["ok"] else OLD)
 
 
-# A process that commits what each line gives, and waits before the call of that number.
 OTHER = """
 import json, os, sys
 from pathlib import Path
@@ -270,7 +261,6 @@ while line := sys.stdin.readline():
 
 
 def limited(folder, room):
-    """A folder whose files take at most `room` bytes together."""
     write = records_files.write_atomic
 
     def guarded(path, data):

@@ -1,10 +1,4 @@
-//! The backend side of `@shelveslabs/data`, as the Python backend package keeps it: one file per
-//! key with its checksum, written through a synced temporary file and a rename; journaled commits
-//! and their recovery; snapshots and their rotation; backup files, written and read within limits;
-//! and the operations over a whole folder (capture, import, restore, reset, recovery at start and
-//! history) as the `data_*` methods a consumer's backend answers its renderer with. The same inputs
-//! give the same files, reads and answers, so either side can open a folder the other wrote. One
-//! process writes a folder at a time.
+//! The backend side of `@shelveslabs/data`: one process at a time writes a folder.
 //!
 //! ```
 //! # fn main() -> Result<(), shelveslabs_data::Error> {

@@ -5,7 +5,6 @@ import { contents, documentsOf, notes, opened, played, settings, unwrap } from "
 
 const home = "unassigned";
 
-// A store that refuses snapshot writes while `refusing` is set.
 function snapshotless(inner: Store) {
   const state = { refusing: true };
   const store: Store = {

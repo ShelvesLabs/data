@@ -123,6 +123,71 @@ describe("the key-value store", () => {
     expect(unwrap(await keyValueStore(port, "one").list())).toEqual([]);
   });
 
+  it("lists every key of writes made at once, over a list already saved", async () => {
+    const port = memoryKeyValue();
+    await keyValueStore(port, "one").write("a", 1);
+    const store = keyValueStore(port, "one");
+    await Promise.all([store.write("b", 2), store.write("c", 3)]);
+    expect(unwrap(await store.list())).toEqual(["a", "b", "c"]);
+    expect(unwrap(await keyValueStore(port, "one").list())).toEqual(["a", "b", "c"]);
+  });
+
+  it("saves its list one write at a time, the newest last", async () => {
+    const port = memoryKeyValue();
+    let isFirst = true;
+    let saveFirst = () => {};
+    const write = (key: string, value: unknown) => {
+      if (key !== "one/" || !isFirst) return port.write(key, value);
+      isFirst = false;
+      return new Promise<void>((resolve) => {
+        saveFirst = () => resolve(port.write(key, value) as void);
+      });
+    };
+    const store = keyValueStore({ ...port, write }, "one");
+    const first = store.write("a", 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const second = store.write("b", 2);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    saveFirst();
+    await Promise.all([first, second]);
+    expect(unwrap(await keyValueStore(port, "one").list())).toEqual(["a", "b"]);
+  });
+
+  it("saves every key when the first of two saves fails", async () => {
+    const port = memoryKeyValue();
+    let failures = 1;
+    const write = (key: string, value: unknown) => {
+      if (key === "one/" && failures-- > 0) return Promise.reject(new Error());
+      return port.write(key, value);
+    };
+    const store = keyValueStore({ ...port, write }, "one");
+    await Promise.all([store.write("a", 1), store.write("b", 2)]);
+    expect(unwrap(await keyValueStore(port, "one").list())).toEqual(["a", "b"]);
+  });
+
+  it.each([
+    ["answers an error", () => Promise.reject(new Error())],
+    [
+      "throws",
+      () => {
+        throw new Error();
+      },
+    ],
+  ])(
+    "reads its list once for calls made at once, and again after a read that %s",
+    async (_, fail) => {
+      const port = memoryKeyValue();
+      await keyValueStore(port, "one").write("a", 1);
+      let reads = 0;
+      const read = (key: string) => (key === "one/" && ++reads === 1 ? fail() : port.read(key));
+      const store = keyValueStore({ ...port, read }, "one");
+      expect(await store.list()).toMatchObject({ code: "unavailable" });
+      const both = await Promise.all([store.list(), store.list()]);
+      expect(both.map(unwrap)).toEqual([["a"], ["a"]]);
+      expect(reads).toBe(2);
+    },
+  );
+
   it("refuses a namespace outside the allowed set", () => {
     expect(() => keyValueStore(memoryKeyValue(), "a/b")).toThrow("invalid-key");
   });

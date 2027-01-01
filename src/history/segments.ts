@@ -1,94 +1,79 @@
+import { succeed } from "../errors";
 import type { Data, Dataset, Outcome } from "../index";
-import { succeed } from "./outcome";
-import { joined, levelOf, overlaps, type Period, type Range, periodRange } from "./periods";
+import { getLevel, joinRanges, overlaps, type Period, periodRange, type Range } from "./periods";
 import {
   type Coverage,
+  dropFolded,
   EMPTY,
+  getRecordKey,
+  getSeriesKey,
   type HistoryRecord,
-  identityOf,
   isSegment,
-  ordered,
   type Segment,
-  seriesOf,
+  sortRecords,
   type Tombstone,
-  unheld,
 } from "./records";
 
-/** A dataset of history segments, with the metrics read from one source. */
 export interface HistoryDataset extends Dataset<Segment> {
-  /** Metrics whose values on two origins are two readings of one figure: a query answers the later. */
   readonly observed: ReadonlySet<string>;
 }
 
-/** What a history dataset is declared with. */
 export interface HistoryOptions {
-  /** The dataset's id. */
   readonly id: string;
-  /** The ids of the metrics whose values are readings of one figure. */
   readonly observed?: readonly string[];
-  /** The most bytes the dataset may hold. */
   readonly quota?: number;
 }
 
-/** The document a period's records live in: the month for days and months, the year for years. */
-export const segmentOf = (period: Period): string =>
-  levelOf(period) === "year" ? period : period.slice(0, 7);
+export const getSegmentId = (period: Period): string =>
+  getLevel(period) === "year" ? period : period.slice(0, 7);
 
-const covers = (tombstone: Tombstone, record: HistoryRecord) =>
-  seriesOf(tombstone) === seriesOf(record) && overlaps(tombstone.range, periodRange(record.period));
-
-/** Whether a tombstone left by the user's removal covers a record. */
-export const removed = (tombstones: readonly Tombstone[], record: HistoryRecord) =>
-  tombstones.some((tombstone) => covers(tombstone, record));
-
-const higher = (a: HistoryRecord, b: HistoryRecord) => (b.revision > a.revision ? b : a);
-
-function mergedRecords(current: Segment, incoming: Segment, revive: boolean) {
-  const kept = new Map(current.records.map((record) => [identityOf(record), record]));
-  const wanted = incoming.records.filter(
-    (record) => revive || !removed(current.tombstones, record),
+const isRemoved = (tombstones: readonly Tombstone[], record: HistoryRecord) =>
+  tombstones.some(
+    (tombstone) =>
+      getSeriesKey(tombstone) === getSeriesKey(record) &&
+      overlaps(tombstone.range, periodRange(record.period)),
   );
-  for (const record of wanted) {
-    const own = kept.get(identityOf(record));
-    kept.set(identityOf(record), own ? higher(own, record) : record);
+
+function mergeRecords(current: Segment, incoming: Segment, revive: boolean) {
+  const merged = new Map(current.records.map((record) => [getRecordKey(record), record]));
+  for (const record of incoming.records) {
+    if (!revive && isRemoved(current.tombstones, record)) continue;
+    const key = getRecordKey(record);
+    const own = merged.get(key);
+    if (!own || record.revision > own.revision) merged.set(key, record);
   }
-  return [...kept.values()];
+  return [...merged.values()];
 }
 
-const textOf = (value: unknown) => JSON.stringify(value);
+// Sorted by their text, so the same content always gives the same segment.
+const sortByKey = <T>(items: ReadonlyMap<string, T>): T[] =>
+  [...items].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, item]) => item);
 
-/** Each origin's spans joined where they overlap or touch, in one stored order. */
-export function mergedCoverage(a: readonly Coverage[], b: readonly Coverage[]): Coverage[] {
+export function mergeCoverage(a: readonly Coverage[], b: readonly Coverage[]): Coverage[] {
   const origins = new Map<string, { origin: Coverage["origin"]; ranges: Range[] }>();
-  for (const span of [...a, ...b]) {
-    const key = textOf(span.origin);
-    const found = origins.get(key) ?? { origin: span.origin, ranges: [] };
-    found.ranges.push(span.range);
+  for (const { origin, range } of [...a, ...b]) {
+    const key = JSON.stringify(origin);
+    const found = origins.get(key) ?? { origin, ranges: [] };
+    found.ranges.push(range);
     origins.set(key, found);
   }
-  return [...origins.entries()]
-    .sort(([x], [y]) => (x < y ? -1 : 1))
-    .flatMap(([, { origin, ranges }]) => joined(ranges).map((range) => ({ origin, range })));
+  return sortByKey(origins).flatMap(({ origin, ranges }) =>
+    joinRanges(ranges).map((range) => ({ origin, range })),
+  );
 }
 
-const spanOf = ({ at: _, ...span }: Tombstone) => textOf(span);
-
-/** One tombstone per series and range, the latest removal kept, in one stored order. */
-export function mergedTombstones(a: readonly Tombstone[], b: readonly Tombstone[]): Tombstone[] {
-  const all = new Map<string, Tombstone>();
+export function mergeTombstones(a: readonly Tombstone[], b: readonly Tombstone[]): Tombstone[] {
+  const latest = new Map<string, Tombstone>();
   for (const tombstone of [...a, ...b]) {
-    const span = spanOf(tombstone);
-    const own = all.get(span);
-    if (!own || tombstone.at > own.at) all.set(span, tombstone);
+    const { at, ...rest } = tombstone;
+    const key = JSON.stringify(rest);
+    const own = latest.get(key);
+    if (!own || at > own.at) latest.set(key, tombstone);
   }
-  const keyed = [...all.values()].map((tombstone) => [textOf(tombstone), tombstone] as const);
-  return keyed.sort(([x], [y]) => (x < y ? -1 : 1)).map(([, tombstone]) => tombstone);
+  const byText = [...latest.values()].map((item) => [JSON.stringify(item), item] as const);
+  return sortByKey(new Map(byText));
 }
 
-/**
- * Joins two segments of one period: new identities added, the higher revision kept, nothing a
- * tombstone covers brought back, and no detail a consolidated record already counts.
- */
 export function mergeSegments(
   current: Segment | undefined,
   incoming: Segment,
@@ -96,13 +81,12 @@ export function mergeSegments(
 ): Segment {
   const base = current ?? EMPTY;
   return {
-    records: ordered(unheld(mergedRecords(base, incoming, revive))),
-    coverage: mergedCoverage(base.coverage, incoming.coverage),
-    tombstones: mergedTombstones(base.tombstones, incoming.tombstones),
+    records: sortRecords(dropFolded(mergeRecords(base, incoming, revive))),
+    coverage: mergeCoverage(base.coverage, incoming.coverage),
+    tombstones: mergeTombstones(base.tombstones, incoming.tombstones),
   };
 }
 
-/** A history dataset: account-scoped, essential, in the backup's `history` folder. */
 export function historyDataset(options: HistoryOptions): HistoryDataset {
   return {
     id: options.id,
@@ -120,8 +104,10 @@ export function historyDataset(options: HistoryOptions): HistoryDataset {
   };
 }
 
-/** The accounts a history dataset holds segments for. */
-export async function accountsOf(data: Data, dataset: HistoryDataset): Promise<Outcome<string[]>> {
+export async function listAccounts(
+  data: Data,
+  dataset: HistoryDataset,
+): Promise<Outcome<string[]>> {
   const keys = await data.store.list();
   if (!keys.ok) return keys;
   const prefix = `${dataset.id}:`;
@@ -129,7 +115,6 @@ export async function accountsOf(data: Data, dataset: HistoryDataset): Promise<O
   return succeed([...new Set(own.map((key) => key.split(":")[1] ?? ""))]);
 }
 
-/** The segments among `ids` that exist, with their ids. */
 export async function readSegments(
   data: Data,
   dataset: HistoryDataset,
