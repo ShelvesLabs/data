@@ -10,7 +10,6 @@ const record = (version: number, value: unknown, revision = 1) => ({
   value,
 });
 
-// Version 1 kept a colour name, 2 a pair, 3 the theme the reader wants.
 const v3 = dataset<Settings>({
   version: 3,
   migrations: {

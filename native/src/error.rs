@@ -3,7 +3,6 @@ use std::io;
 
 use serde_json::{Map, Value, json};
 
-/// A failure with a code from the library's closed list and plain parameters, never a sentence.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Refused {
     pub code: String,
@@ -18,21 +17,18 @@ impl Refused {
         }
     }
 
-    /// The refusal with one more parameter.
     #[must_use]
     pub fn with(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.params.insert(name.to_string(), value.into());
         self
     }
 
-    /// The answer the frontend reads: `{ok: false, code, params}`.
     pub fn answer(&self) -> Value {
         json!({ "ok": false, "code": self.code, "params": self.params })
     }
 }
 
 impl From<&io::Error> for Refused {
-    /// What an operating system error means to the library.
     fn from(error: &io::Error) -> Self {
         Self::new(match error.kind() {
             io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "no-space",
@@ -44,9 +40,7 @@ impl From<&io::Error> for Refused {
 
 #[derive(Debug)]
 pub enum Error {
-    /// Refused by a check: the code says why.
     Refused(Refused),
-    /// Refused by the system: a full disk, no access, a file that went away.
     Io(io::Error),
     /// A value JSON cannot hold, or a shape no check expected.
     Invalid,
@@ -61,7 +55,6 @@ impl Error {
         }
     }
 
-    /// The answer the frontend reads, as the Python methods give it.
     pub fn answer(&self) -> Value {
         self.refusal().answer()
     }

@@ -26,7 +26,6 @@ jobs:
     with:
       version: ${{ inputs.version }}
       dry-run: ${{ inputs.dry-run }}
-      # node (package.json), rust (Cargo.toml), python (pyproject.toml) or none.
       manifest: node
       app-client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
     secrets:

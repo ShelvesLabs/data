@@ -152,7 +152,6 @@ describe("a write", () => {
 });
 
 describe("a check made right before a write", () => {
-  // The place keeps one text for each account, and gives the one of the account in use.
   function accounts() {
     const inner = memoryCopyTransport();
     const place = { account: "first" };

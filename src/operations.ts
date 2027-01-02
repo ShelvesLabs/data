@@ -1,5 +1,3 @@
-// The operations over a whole store: here, or in the backend when the store is its files. Both
-// follow the same rules, and the shared fixtures hold them to the same answers.
 import { type CaptureOptions, capture } from "./capture";
 import type { Context } from "./context";
 import type { Capture } from "./envelope";
@@ -7,18 +5,18 @@ import { type Outcome, succeed } from "./errors";
 import type { Answer, Ask } from "./remote";
 import {
   readSnapshot,
+  readSnapshotIndex,
   removeSnapshot,
   type SnapshotInfo,
   type SnapshotKind,
   type SnapshotTaken,
-  snapshotIndex,
   takeSnapshot,
 } from "./snapshots";
-import { type RecoveryReport, recoverAtStart } from "./startup";
+import { type RecoveryReport, recoverData } from "./startup";
 import {
   importCapture,
-  previewCapture,
   type Preview,
+  previewCapture,
   type ResetOptions,
   resetData,
   restoreSnapshot,
@@ -53,18 +51,17 @@ export interface Operations {
 export const localOperations: Operations = {
   capture,
   snapshot: takeSnapshot,
-  snapshots: snapshotIndex,
+  snapshots: readSnapshotIndex,
   removeSnapshot,
   readSnapshot,
   preview: previewCapture,
   import: importCapture,
   restore: restoreSnapshot,
   reset: resetData,
-  recover: recoverAtStart,
+  recover: recoverData,
 };
 
-/** What the backend needs to run an operation as this handle would. */
-export function contextArgs(ctx: Context): Answer {
+function buildContextArgs(ctx: Context): Answer {
   return {
     product: ctx.product,
     active: ctx.account(),
@@ -75,71 +72,66 @@ export function contextArgs(ctx: Context): Answer {
   };
 }
 
-function answered<T>(ask: Ask, name: string) {
-  return async (ctx: Context, method: string, args: Answer): Promise<Outcome<T>> => {
-    const answer = await ask(method, { ...contextArgs(ctx), ...args });
-    return answer.ok ? succeed(answer.value[name] as T) : answer;
-  };
-}
-
-const never = () => false;
-
-const anyRestored = (report: TransferReport) =>
+const hasRestored = (report: TransferReport) =>
   Object.values(report.restored).some((count) => count > 0);
 
-// A step that may have changed the files settles them again before the next call when it fails,
-// and counts as a commit when it wrote, as the same step here would.
-function changing<T>(ask: Ask, name: string, wrote: (value: T) => boolean = never) {
-  const run = answered<T>(ask, name);
-  return async (ctx: Context, method: string, args: Answer): Promise<Outcome<T>> => {
-    const outcome = await run(ctx, method, args);
-    if (!outcome.ok) ctx.unsettle(outcome);
-    else if (wrote(outcome.value)) ctx.committed();
-    return outcome;
-  };
-}
-
-/** The operations run by the backend behind a store. */
 export function remoteOperations(ask: Ask): Operations {
-  const report = changing<TransferReport>(ask, "report", anyRestored);
+  async function read<T>(
+    ctx: Context,
+    method: string,
+    args: Answer,
+    name: string,
+  ): Promise<Outcome<T>> {
+    const answer = await ask(method, { ...buildContextArgs(ctx), ...args });
+    return answer.ok ? succeed(answer.value[name] as T) : answer;
+  }
+
+  async function change<T>(
+    ctx: Context,
+    method: string,
+    args: Answer,
+    name: string,
+    hasWritten: (value: T) => boolean = () => false,
+  ): Promise<Outcome<T>> {
+    const outcome = await read<T>(ctx, method, args, name);
+    if (!outcome.ok) ctx.recoverAfter(outcome);
+    else if (hasWritten(outcome.value)) ctx.countCommit();
+    return outcome;
+  }
+
   return {
-    capture: (ctx, options = {}) =>
-      answered<Capture>(ask, "capture")(ctx, "data_capture", { options }),
+    capture: (ctx, options = {}) => read(ctx, "data_capture", { options }, "capture"),
     snapshot: (ctx, kind, counts = {}, partial = false) =>
-      changing<SnapshotTaken>(ask, "snapshot")(ctx, "data_snapshot", { kind, counts, partial }),
-    snapshots: (ctx) => answered<SnapshotInfo[]>(ask, "snapshots")(ctx, "data_snapshots", {}),
+      change(ctx, "data_snapshot", { kind, counts, partial }, "snapshot"),
+    snapshots: (ctx) => read(ctx, "data_snapshots", {}, "snapshots"),
     removeSnapshot: async (ctx, id) => {
-      const removed = await changing<unknown>(ask, "id")(ctx, "data_snapshot_remove", { id });
+      const removed = await change(ctx, "data_snapshot_remove", { id }, "id");
       return removed.ok ? succeed(undefined) : removed;
     },
-    readSnapshot: (ctx, id) => answered<Capture>(ask, "capture")(ctx, "data_snapshot_read", { id }),
+    readSnapshot: (ctx, id) => read(ctx, "data_snapshot_read", { id }, "capture"),
     preview: (ctx, capture, options = {}) =>
-      answered<Preview>(ask, "preview")(ctx, "data_import_plan", { capture, options }),
-    import: (ctx, capture, options = {}) => report(ctx, "data_import", { capture, options }),
-    restore: (ctx, id, options = {}) => report(ctx, "data_restore", { id, options }),
+      read(ctx, "data_import_plan", { capture, options }, "preview"),
+    import: (ctx, capture, options = {}) =>
+      change(ctx, "data_import", { capture, options }, "report", hasRestored),
+    restore: (ctx, id, options = {}) =>
+      change(ctx, "data_restore", { id, options }, "report", hasRestored),
     reset: (ctx, options = {}) =>
-      changing<number>(ask, "removed", (removed) => removed > 0)(ctx, "data_reset", { options }),
-    recover: (ctx, only) =>
-      changing<RecoveryReport>(ask, "report")(ctx, "data_recover", only ? { only } : {}),
+      change(ctx, "data_reset", { options }, "removed", (removed: number) => removed > 0),
+    recover: (ctx, only) => change(ctx, "data_recover", only ? { only } : {}, "report"),
   };
 }
 
-function counted(ctx: Context, method: string, answer: Outcome<Answer>) {
-  if (method === "data_history_query") return;
-  if (answer.ok) ctx.committed();
-  else ctx.unsettle(answer);
-}
-
-/** The history calls of a handle over the backend: queued, and counted as commits when they write. */
-export function historyCalls(
+export function createHistoryAsk(
   ctx: Context,
   ask: Ask,
-  queued: <T>(task: () => Promise<Outcome<T>>) => Promise<Outcome<T>>,
+  enqueue: <T>(task: () => Promise<Outcome<T>>) => Promise<Outcome<T>>,
 ): Ask {
   return (method, args = {}) =>
-    queued(async () => {
-      const answer = await ask(method, { ...contextArgs(ctx), ...args });
-      counted(ctx, method, answer);
+    enqueue(async () => {
+      const answer = await ask(method, { ...buildContextArgs(ctx), ...args });
+      if (method === "data_history_query") return answer;
+      if (answer.ok) ctx.countCommit();
+      else ctx.recoverAfter(answer);
       return answer;
     });
 }

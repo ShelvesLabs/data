@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  consolidate,
   type HistoryRecord,
   localDay,
   periodRange,
@@ -17,8 +18,7 @@ const ask = async ({ data }: Opened, range: Range, metric = "launches", more = {
 const one = async (opened: Opened, range: Range, metric = "launches") =>
   (await ask(opened, range, metric))[0];
 
-// A zone three hours behind UTC, two hours behind in its summer, which starts on 18 October 2026
-// at local midnight and ends on 21 February 2027 at local midnight.
+// UTC-3, and UTC-2 in summer: from 18 October 2026 to 21 February 2027, at local midnight.
 const summer = (instant: number) =>
   instant >= at("2026-10-18T03:00Z") && instant < at("2027-02-21T02:00Z") ? -120 : -180;
 
@@ -112,13 +112,61 @@ describe("a range query", () => {
     await opened.data.writeDocument(plays, segment, { account: "unassigned", id: "2026-03" });
     expect((await one(opened, periodRange("2026-03")))?.value).toBe(101);
     expect((await one(opened, periodRange("2026-03"), "minutes"))?.value).toBe(40);
-    expect((await one(opened, { from: "2026-03-10", to: "2026-03-20" }))?.value).toBe(1);
+    expect((await one(opened, { from: "2026-03-10", to: "2026-03-20" }))?.value).toBe(101);
+    expect((await one(opened, { from: "2026-03-11", to: "2026-03-20" }))?.value).toBe(1);
     const year = {
       ...segment,
       records: [record({ period: "2026", value: 500, folded: ["2026-01", "2026-02"] })],
     };
     await opened.data.writeDocument(plays, year, { account: "unassigned", id: "2026" });
     expect((await one(opened, periodRange("2026")))?.value).toBe(601);
+  });
+
+  it("answers for a month begun midway the same once its days are folded", async () => {
+    const opened = await historyAt("2026-04-20T12:00:00Z");
+    const w = opened.writer();
+    unwrap(w.cover({ from: "2026-03-10", to: "2026-04-20" }));
+    await wrote(w, [
+      count("launches", "2026-03-10", 2),
+      count("launches", "2026-03-25", 3),
+      count("launches", "2026-04-02", 4),
+      count("launches", "2026-04-02", 1, "g2"),
+    ]);
+    const since = { from: "2026-03-10", to: "2026-04-20" };
+    const march = { from: "2026-03-10", to: "2026-04-01" };
+    const before = [await ask(opened, since), await ask(opened, march)];
+    expect(before[1]).toMatchObject([{ value: 5, status: "known" }]);
+    unwrap(await consolidate(opened.data, plays, { clock: opened.clock }));
+    expect([await ask(opened, since), await ask(opened, march)]).toEqual(before);
+    expect(await one(opened, periodRange("2026-03"))).toMatchObject({
+      value: 5,
+      status: "partial",
+    });
+  });
+
+  it("has no value, and covers no day, in the part of a folded month", async () => {
+    const opened = await historyAt("2026-04-20T12:00:00Z");
+    const w = opened.writer();
+    unwrap(w.cover({ from: "2026-03-10", to: "2026-04-20" }));
+    await wrote(w, [count("launches", "2026-03-10"), count("launches", "2026-03-25")]);
+    unwrap(await consolidate(opened.data, plays, { clock: opened.clock }));
+    const late = { from: "2026-03-20", to: "2026-04-01" };
+    expect(await ask(opened, late)).toEqual([
+      { metric: "launches", covered: [], status: "unknown" },
+    ]);
+    expect(await one(opened, { ...late, to: "2026-04-10" })).toMatchObject({
+      covered: [{ from: "2026-04-01", to: "2026-04-10" }],
+      status: "partial",
+    });
+    expect(await one(opened, { from: "2026-03-11", to: "2026-03-25" })).toMatchObject({
+      status: "known",
+    });
+    const both = { range: late, metrics: ["minutes", "launches"] };
+    expect(unwrap(await queryRange(opened.data, plays, both)).map((r) => r.status)).toEqual([
+      "known",
+      "unknown",
+    ]);
+    expect(await one(opened, late, "minutes")).toMatchObject({ covered: [late], status: "known" });
   });
 
   it("adds two origins' counts and answers the later of two readings of one total", async () => {

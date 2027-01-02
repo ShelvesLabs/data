@@ -1,5 +1,3 @@
-//! Files that are not what a read or a write expects.
-
 use std::fs;
 
 use serde_json::json;

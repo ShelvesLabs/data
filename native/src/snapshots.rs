@@ -1,6 +1,3 @@
-//! Restore points in the store: a capture of every account, kept deflated, read back before it
-//! counts, rotated so the newest automatic ones and every manual one stay.
-
 use std::io::Write;
 
 use base64::Engine;
@@ -19,7 +16,6 @@ use crate::values::is_truthy;
 use crate::{Error, Refused};
 
 const INDEX: &str = "_snapshot:index";
-/// How many automatic snapshots stay; manual ones stay until the user removes them.
 pub const AUTOMATIC_KEPT: usize = 5;
 
 // Read as the Python side reads it: padding required, trailing bits ignored.
@@ -28,32 +24,25 @@ const LENIENT: GeneralPurpose = GeneralPurpose::new(
     GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
 );
 
-fn key(id: &str) -> String {
+fn snapshot_key(id: &str) -> String {
     format!("_snapshot:{id}")
 }
 
-/// The zlib stream of the capture's canonical text, in base64.
 pub fn packed(capture: &Value) -> Result<Value, Error> {
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
     encoder.write_all(canonical(capture)?.as_bytes())?;
     Ok(json!({ "deflated": STANDARD.encode(encoder.finish()?) }))
 }
 
-fn inflated(text: &str) -> Option<Vec<u8>> {
-    let data = LENIENT.decode(text).ok()?;
-    match inflate(&data, true, UNPACKED).ok()? {
-        Inflated::Whole(out) => Some(out),
-        _ => None,
-    }
-}
-
-/// What a stored snapshot holds, deflated or not; `None` when it does not unpack.
 pub fn unpacked(stored: &Value) -> Option<Value> {
     let Some(text) = stored.get("deflated").and_then(Value::as_str) else {
         return Some(stored.clone());
     };
-    let data = String::from_utf8(inflated(text)?).ok()?;
-    serde_json::from_str(&data).ok()
+    let data = LENIENT.decode(text).ok()?;
+    match inflate(&data, true, UNPACKED).ok()? {
+        Inflated::Whole(out) => serde_json::from_slice(&out).ok(),
+        _ => None,
+    }
 }
 
 fn is_capture(raw: &Value) -> bool {
@@ -61,7 +50,7 @@ fn is_capture(raw: &Value) -> bool {
         && raw.get("entries").is_some_and(Value::is_object)
 }
 
-/// Keeps the newest automatic ones and every manual one: the kept, then the dropped.
+/// The kept, then the dropped: manual ones are always kept.
 pub fn rotated(index: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
     let mut automatic = 0;
     index.into_iter().partition(|info| {
@@ -72,33 +61,27 @@ pub fn rotated(index: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
     })
 }
 
-fn number(value: Option<&Value>) -> Result<f64, Error> {
+fn to_float(value: Option<&Value>) -> Result<f64, Error> {
     value.and_then(Value::as_f64).ok_or(Error::Invalid)
 }
 
-/// Random bytes from the system, for snapshot ids.
 pub fn random_bytes(count: usize) -> Vec<u8> {
     let mut bytes = vec![0; count];
     getrandom::fill(&mut bytes).expect("the system has a random source");
     bytes
 }
 
-/// The snapshots of one folder, with what taking one needs.
+/// Times in milliseconds, sizes in bytes.
 pub struct Snapshots<'a, S: Store + ?Sized> {
     pub store: &'a S,
     pub product: &'a str,
-    /// Milliseconds since the epoch.
     pub now: i64,
-    /// Milliseconds between two automatic snapshots.
     pub minimum_gap: f64,
-    /// Bytes of every snapshot together past which taking one reports a warning.
     pub warn_at: f64,
-    /// The bytes of a new snapshot's id.
     pub random: &'a dyn Fn(usize) -> Vec<u8>,
 }
 
 impl<S: Store + ?Sized> Snapshots<'_, S> {
-    /// The snapshots, newest first.
     pub fn index(&self) -> Result<Vec<Value>, Error> {
         let listed = match self.store.read(INDEX)? {
             Some(Value::Array(listed)) => listed,
@@ -108,9 +91,8 @@ impl<S: Store + ?Sized> Snapshots<'_, S> {
         Ok(listed.into_iter().filter(is_info).collect())
     }
 
-    /// A snapshot's capture, when it reads whole.
     pub fn read(&self, id: &str) -> Result<Value, Error> {
-        let Some(stored) = self.store.read(&key(id))? else {
+        let Some(stored) = self.store.read(&snapshot_key(id))? else {
             return Err(Refused::new("unknown-snapshot").with("id", id).into());
         };
         let corrupt = || Refused::new("corrupt").with("id", id);
@@ -121,16 +103,16 @@ impl<S: Store + ?Sized> Snapshots<'_, S> {
         }
     }
 
-    fn too_soon(&self, index: &[Value]) -> Result<bool, Error> {
+    fn is_too_soon(&self, index: &[Value]) -> Result<bool, Error> {
         let automatic =
             |info: &&Value| info.get("kind").and_then(Value::as_str) == Some("automatic");
         let Some(last) = index.iter().find(automatic) else {
             return Ok(false);
         };
-        Ok((self.now as f64) - number(last.get("createdAt"))? < self.minimum_gap)
+        Ok((self.now as f64) - to_float(last.get("createdAt"))? < self.minimum_gap)
     }
 
-    fn keep(
+    fn save(
         &self,
         kind: &str,
         capture: &Value,
@@ -141,7 +123,7 @@ impl<S: Store + ?Sized> Snapshots<'_, S> {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
-        self.store.write(&key(&id), &packed(capture)?)?;
+        self.store.write(&snapshot_key(&id), &packed(capture)?)?;
         self.read(&id)?;
         let info = json!({
             "id": id,
@@ -157,12 +139,12 @@ impl<S: Store + ?Sized> Snapshots<'_, S> {
         changes.extend(
             dropped
                 .iter()
-                .map(|old| Change::remove(key(old["id"].as_str().unwrap_or_default()))),
+                .map(|old| Change::remove(snapshot_key(old["id"].as_str().unwrap_or_default()))),
         );
         commit(self.store, &changes)?;
         let total = kept
             .iter()
-            .map(|item| number(item.get("size")))
+            .map(|item| to_float(item.get("size")))
             .sum::<Result<f64, Error>>()?;
         if total > self.warn_at {
             let size = if total.fract() == 0.0 {
@@ -175,9 +157,7 @@ impl<S: Store + ?Sized> Snapshots<'_, S> {
         Ok(json!({ "taken": info }))
     }
 
-    /// Takes a capture of every account as a snapshot. An automatic one is left out when the last
-    /// was taken within the minimum gap or nothing changed: `{skipped}` says why, `{taken}` holds
-    /// the new one's details otherwise.
+    /// Answers `{taken}` or, for an automatic one too soon or with nothing changed, `{skipped}`.
     pub fn take(
         &self,
         kind: &str,
@@ -185,7 +165,7 @@ impl<S: Store + ?Sized> Snapshots<'_, S> {
         capture: impl FnOnce() -> Result<Value, Error>,
     ) -> Result<Value, Error> {
         let index = self.index()?;
-        if kind == "automatic" && self.too_soon(&index)? {
+        if kind == "automatic" && self.is_too_soon(&index)? {
             return Ok(json!({ "skipped": "too-soon" }));
         }
         let captured = capture()?;
@@ -200,7 +180,7 @@ impl<S: Store + ?Sized> Snapshots<'_, S> {
         let counts = counts
             .filter(|counts| is_truthy(Some(counts)))
             .unwrap_or_else(|| json!({}));
-        self.keep(kind, &captured, index, counts)
+        self.save(kind, &captured, index, counts)
     }
 
     pub fn remove(&self, id: &str) -> Result<(), Error> {
@@ -214,14 +194,12 @@ impl<S: Store + ?Sized> Snapshots<'_, S> {
             self.store,
             &[
                 Change::write(INDEX, Value::Array(kept)),
-                Change::remove(key(id)),
+                Change::remove(snapshot_key(id)),
             ],
         )
     }
 
-    /// The safety snapshot before a destructive change, unless the user chose to go on without
-    /// one. `capture` takes what reads and names the rest in its manifest, so the change still has
-    /// a way back.
+    /// `capture` must be partial: what does not read is named in its manifest.
     pub fn safety(
         &self,
         kind: &str,

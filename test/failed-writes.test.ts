@@ -17,7 +17,6 @@ const long = "x".repeat(60);
 
 type Texts = Map<string, string>;
 
-/** A port over texts the test holds, with a limit on their size and failures by change. */
 function limitedPort(texts: Texts, lists: boolean) {
   const limits = {
     room: Number.POSITIVE_INFINITY,
@@ -209,13 +208,10 @@ const appended = (data: Data) =>
     t.update(parts, (now) => ({ theme: `${now?.theme ?? ""}+${long}` }), { id: "grows" }),
   );
 
-/** Everything the port holds but its list of keys, whose order follows the writes. */
 const kept = (texts: Texts) => [...texts].filter(([key]) => key !== "app/").sort();
 
 type Limit = (place: Awaited<ReturnType<typeof seeded>>) => void;
 
-/** What is kept after a history write and an update made under a limit, tried again under it, then
- *  without it until both land. */
 async function retried(lists: boolean, limit: Limit) {
   const place = await seeded(lists);
   const w = recordWriter(place.data, plays, { origin: here, clock: manualClock({ at: 1 }) });
@@ -229,7 +225,6 @@ async function retried(lists: boolean, limit: Limit) {
   place.limits.fails = () => false;
   unwrap(await w.flush());
   if (failed[1]) unwrap(await appended(place.data));
-  // Opening again clears what a write that landed could not.
   await openedOver(place.port);
   return { failed: failed.some(Boolean), kept: kept(place.texts) };
 }

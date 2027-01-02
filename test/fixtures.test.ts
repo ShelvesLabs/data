@@ -1,4 +1,3 @@
-// The fixtures the backend package's tests read too: both sides give the same outcome on each.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -74,7 +73,6 @@ describe("the shared fixtures", () => {
     },
   );
 
-  // The files themselves are the backend's; this side reads the same values from their text.
   it.each(json<RecordFile[]>("records", "cases.json"))("read the record of $key", (item) => {
     const [key, sum, text] = item.file.split("\n", 3) as [string, string, string];
     const rest = item.file.slice(key.length + sum.length + 2);

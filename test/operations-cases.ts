@@ -1,4 +1,3 @@
-// How an operation fixture runs: a fresh memory backend, the stored values, the calls in order.
 import { inflateSync } from "node:zlib";
 import { memoryBackend } from "../src/testing/index";
 import { CATALOG, countingRandom } from "./catalog";
@@ -20,8 +19,7 @@ export interface Case {
 
 export const FOLDER = "/data/app";
 
-// The deflated bytes depend on the platform's zlib, so a stored snapshot compares by its capture;
-// one that does not unpack, as it is.
+// The deflated bytes depend on the platform's zlib, so a stored snapshot compares by its capture.
 function held(key: string, value: unknown): unknown {
   const deflated = (value as { deflated?: unknown } | null)?.deflated;
   if (!key.startsWith("_snapshot:") || typeof deflated !== "string") return value;

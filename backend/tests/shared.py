@@ -22,8 +22,6 @@ def contents(records: Records) -> dict[str, Any]:
 
 
 class InFolder(unittest.TestCase):
-    """A test with an empty folder of its own."""
-
     def setUp(self) -> None:
         self._folder = tempfile.TemporaryDirectory()
         self.folder = Path(self._folder.name)

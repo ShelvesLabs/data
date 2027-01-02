@@ -1,5 +1,3 @@
-"""Answers in the shape the TypeScript side reads: `{ok: True, ...}` or `{ok: False, code, params}`."""
-
 import errno
 import functools
 from collections.abc import Callable
@@ -9,8 +7,6 @@ Answer = dict[str, Any]
 
 
 class Refused(Exception):
-    """A failure with a code from the library's closed list and plain parameters."""
-
     def __init__(self, code: str, /, **params: str | int | bool) -> None:
         super().__init__(code)
         self.code = code
@@ -33,14 +29,11 @@ _CODES = {
 }
 
 
-def refused_by(error: OSError) -> Refused:
-    """The failure an operating system error means to the library."""
+def to_refusal(error: OSError) -> Refused:
     return Refused(_CODES.get(error.errno or 0, "unavailable"))
 
 
-def answering(method: Callable[..., Answer]) -> Callable[..., Answer]:
-    """A method that answers its failure instead of raising it."""
-
+def returns_answer(method: Callable[..., Answer]) -> Callable[..., Answer]:
     @functools.wraps(method)
     def run(*args: Any, **named: Any) -> Answer:
         try:
@@ -48,8 +41,8 @@ def answering(method: Callable[..., Answer]) -> Callable[..., Answer]:
         except Refused as refusal:
             return refusal.answer()
         except OSError as error:
-            return refused_by(error).answer()
-        # The consumer's validators and merges run here too: a throw in one is not an answer.
+            return to_refusal(error).answer()
+        # The consumer's validators and merges run here too.
         except Exception:  # noqa: BLE001
             return Refused("unavailable").answer()
 

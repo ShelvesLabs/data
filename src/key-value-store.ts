@@ -1,91 +1,93 @@
 import { DataError } from "./errors";
 import { isNamespace } from "./keys";
 import type { KeyValuePort } from "./ports";
+import { createQueue } from "./queue";
 import { createStore, type Store } from "./store";
 import { byteLength } from "./text";
 
 interface Listing {
   keys(): Promise<Set<string>>;
-  /** Saves a list an earlier change could not. */
-  saved(): Promise<void>;
-  added(key: string): Promise<void>;
-  removed(key: string): Promise<void>;
+  /** Writes a list that could not be saved before. */
+  saveAgain(): Promise<void>;
+  add(key: string): Promise<void>;
+  remove(key: string): Promise<void>;
 }
 
-const asKeys = (stored: unknown): string[] =>
-  Array.isArray(stored) ? stored.filter((key) => typeof key === "string") : [];
-
-function listed(
-  list: () => readonly string[] | Promise<readonly string[]>,
-  index: string,
-): Listing {
-  const under = (key: string) => key.startsWith(index) && key.length > index.length;
+function createPortListing(list: NonNullable<KeyValuePort["list"]>, prefix: string): Listing {
+  const isOwn = (key: string) => key.startsWith(prefix) && key.length > prefix.length;
   return {
-    keys: async () => new Set((await list()).filter(under).map((key) => key.slice(index.length))),
-    saved: async () => undefined,
-    added: async () => undefined,
-    removed: async () => undefined,
+    keys: async () => new Set((await list()).filter(isOwn).map((key) => key.slice(prefix.length))),
+    saveAgain: async () => undefined,
+    add: async () => undefined,
+    remove: async () => undefined,
   };
 }
 
-// A port that cannot list keeps the store's keys under `<namespace>/` itself.
-function indexed(port: KeyValuePort, index: string): Listing {
-  let known: Set<string> | undefined;
-  const keys = async () => {
-    known ??= new Set(asKeys(await port.read(index)));
-    return known;
-  };
+// For a port that cannot list: the keys are kept under `<namespace>/` itself.
+function createStoredListing(port: KeyValuePort, index: string): Listing {
+  const enqueue = createQueue();
+  let reading: Promise<Set<string>> | undefined;
   let unsaved = false;
-  const save = async (next: Set<string>) => {
-    unsaved = true;
-    await port.write(index, [...next]);
-    unsaved = false;
+  const readKeys = async () => {
+    const stored = await port.read(index);
+    const list = Array.isArray(stored) ? stored : [];
+    return new Set(list.filter((key) => typeof key === "string"));
   };
+  const keys = () => {
+    reading ??= readKeys().catch((error) => {
+      reading = undefined;
+      throw error;
+    });
+    return reading;
+  };
+  const save = () =>
+    enqueue(async () => {
+      unsaved = true;
+      await port.write(index, [...(await keys())]);
+      unsaved = false;
+    });
   return {
     keys,
-    saved: async () => {
-      if (unsaved) await save(await keys());
+    saveAgain: async () => {
+      if (unsaved) await save();
     },
-    added: async (key) => {
+    add: async (key) => {
       const listed = await keys();
-      if (!listed.has(key)) await save(listed.add(key));
+      if (listed.has(key)) return;
+      listed.add(key);
+      await save();
     },
-    removed: async (key) => {
+    remove: async (key) => {
       const listed = await keys();
-      if (listed.delete(key) || unsaved) await save(listed);
+      if (listed.delete(key) || unsaved) await save();
     },
   };
 }
 
-/**
- * A store over the consumer's key-value port. Every key lives under `<namespace>/`. A port with
- * `list` is listed through it; one without keeps the list of keys under `<namespace>/` itself.
- *
- * @throws {DataError} `invalid-key` when the namespace is not 1 to 64 letters, digits, `.`, `-` or `_`.
- */
 export function keyValueStore(port: KeyValuePort, namespace: string): Store {
   if (!isNamespace(namespace)) throw new DataError("invalid-key", { namespace });
-  const index = `${namespace}/`;
-  const full = (key: string) => `${index}${key}`;
-  const listing = port.list ? listed(port.list.bind(port), index) : indexed(port, index);
-  const sizeOf = async (key: string): Promise<[string, number][]> => {
-    const value = await port.read(full(key));
-    return value === undefined ? [] : [[key, byteLength(JSON.stringify(value))]];
-  };
+  const prefix = `${namespace}/`;
+  const listing = port.list
+    ? createPortListing(port.list.bind(port), prefix)
+    : createStoredListing(port, prefix);
   return createStore(port.kind, {
-    read: (key) => port.read(full(key)),
+    read: (key) => port.read(`${prefix}${key}`),
     write: async (key, value) => {
-      await listing.saved();
-      await port.write(full(key), value);
-      await listing.added(key);
+      await listing.saveAgain();
+      await port.write(`${prefix}${key}`, value);
+      await listing.add(key);
     },
     remove: async (key) => {
-      await port.remove(full(key));
-      await listing.removed(key);
+      await port.remove(`${prefix}${key}`);
+      await listing.remove(key);
     },
     list: async () => [...(await listing.keys())],
     measure: async () => {
-      const sizes = await Promise.all([...(await listing.keys())].map(sizeOf));
+      const measureKey = async (key: string): Promise<[string, number][]> => {
+        const value = await port.read(`${prefix}${key}`);
+        return value === undefined ? [] : [[key, byteLength(JSON.stringify(value))]];
+      };
+      const sizes = await Promise.all([...(await listing.keys())].map(measureKey));
       return Object.fromEntries(sizes.flat());
     },
   });

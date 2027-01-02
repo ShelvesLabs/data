@@ -1,140 +1,135 @@
+import { succeed } from "../errors";
 import type { Data, Outcome } from "../index";
-import { succeed } from "./outcome";
 import {
-  checkedRange,
-  clipped,
-  inside,
-  joined,
-  monthsOf,
-  type Range,
+  checkRange,
+  clipRange,
+  cutRange,
+  isInside,
+  joinRanges,
+  listMonths,
+  listYears,
+  overlaps,
   periodRange,
-  yearsOf,
+  type Range,
 } from "./periods";
-import { type HistoryRecord, joinAll, later, type Segment, unheld, type Value } from "./records";
-import { inBackend } from "./remote";
+import {
+  dropFolded,
+  type HistoryRecord,
+  joinRecords,
+  listCountedRanges,
+  pickLater,
+  type Value,
+} from "./records";
+import { runInBackend } from "./remote";
 import { type HistoryDataset, readSegments } from "./segments";
 
-/** What a range query asks for. */
 export interface RangeQuery {
-  /** `unassigned` when left out. */
   readonly account?: string;
-  /** The days to answer for. */
   readonly range: Range;
-  /** The ids of the metrics to answer for. */
   readonly metrics: readonly string[];
-  /** Only these entities; every one found when left out. */
   readonly entities?: readonly string[];
 }
 
-/** Whether the range is covered: whole, in part, or not at all. */
 export type Status = "known" | "partial" | "unknown";
 
-/** One metric's value for one entity over the range: none when no record falls in it. */
 export interface HistoryResult {
-  /** The metric's id. */
   readonly metric: string;
-  /** The entity, for a metric kept per entity. */
   readonly entity?: string;
-  /** The metric's value over the range, with the kind's join applied. */
   readonly value?: Value;
-  /** The spans of the range that some origin was collecting. */
   readonly covered: readonly Range[];
-  /** Whether the covered spans fill the range. */
   readonly status: Status;
 }
 
-async function segmentsIn(
-  data: Data,
-  dataset: HistoryDataset,
-  account: string,
-  range: Range,
-): Promise<Outcome<Segment[]>> {
-  const years = yearsOf(range).filter((year) => inside(periodRange(year), range));
-  const read = await readSegments(data, dataset, account, [...monthsOf(range), ...years]);
-  return read.ok ? succeed(read.value.map(([, segment]) => segment)) : read;
+function splitByRange(records: readonly HistoryRecord[], range: Range) {
+  const within: HistoryRecord[] = [];
+  const cut: HistoryRecord[] = [];
+  for (const record of records) {
+    const counted = listCountedRanges(record);
+    if (counted.every((days) => isInside(days, range))) within.push(record);
+    else if (counted.some((days) => overlaps(days, range))) cut.push(record);
+  }
+  return { within, cut };
 }
 
-/** The records that answer for a range: inside it, and not already counted by a consolidated one. */
-export function answering(records: readonly HistoryRecord[], range: Range): HistoryRecord[] {
-  return unheld(records).filter((record) => inside(periodRange(record.period), range));
-}
-
-const groupKey = (metric: string, entity?: string) => JSON.stringify([metric, entity ?? ""]);
-
-function grouped(records: readonly HistoryRecord[]) {
+function groupByEntity(records: readonly HistoryRecord[]) {
   const groups = new Map<string, HistoryRecord[]>();
   for (const record of records) {
-    const key = groupKey(record.metric, record.entity);
-    groups.set(key, [...(groups.get(key) ?? []), record]);
+    const group = groups.get(record.entity ?? "");
+    if (group) group.push(record);
+    else groups.set(record.entity ?? "", [record]);
   }
   return groups;
 }
 
-function observedOnce(records: readonly HistoryRecord[]): HistoryRecord[] {
+function keepLatestPerPeriod(records: readonly HistoryRecord[]): HistoryRecord[] {
   const byPeriod = new Map<string, HistoryRecord>();
   for (const record of records) {
     const own = byPeriod.get(record.period);
-    byPeriod.set(record.period, own ? later(own, record) : record);
+    byPeriod.set(record.period, own ? pickLater(own, record) : record);
   }
   return [...byPeriod.values()];
 }
 
-function joinedValue(records: readonly HistoryRecord[]): Value | undefined {
-  const [first, ...rest] = records;
-  return first ? joinAll([first, ...rest]).value : undefined;
-}
-
-function coverageOf(segments: readonly Segment[], range: Range) {
-  const spans = segments.flatMap((segment) => segment.coverage.map((span) => span.range));
-  const covered = joined(spans.flatMap((span) => clipped(span, range) ?? []));
-  const whole =
-    covered.length === 1 && covered[0]?.from === range.from && covered[0].to === range.to;
-  const status: Status = whole ? "known" : covered.length ? "partial" : "unknown";
-  return { covered, status };
-}
-
-function pairsOf(query: RangeQuery, records: readonly HistoryRecord[]) {
-  return query.metrics.flatMap((metric) => {
-    const found = [...new Set(records.filter((r) => r.metric === metric).map((r) => r.entity))];
-    const entities = query.entities ?? (found.length ? found : [undefined]);
-    return entities.map((entity) => ({ metric, entity }));
+function joinByEntity(
+  records: readonly HistoryRecord[],
+  wanted: readonly string[] | undefined,
+  isObserved: boolean,
+): Pick<HistoryResult, "entity" | "value">[] {
+  const groups = groupByEntity(records);
+  const found = [...new Set(records.map((record) => record.entity))];
+  const entities = wanted ?? (found.length ? found : [undefined]);
+  return entities.map((entity) => {
+    const group = groups.get(entity ?? "") ?? [];
+    const [first, ...rest] = isObserved ? keepLatestPerPeriod(group) : group;
+    return {
+      ...(entity !== undefined && { entity }),
+      ...(first && { value: joinRecords([first, ...rest]).value }),
+    };
   });
 }
 
-/**
- * Each metric's joined value per entity over a half-open range of local days, with the days
- * covered. Counts and sums of two origins add; an observed metric answers its later reading.
- */
+// A period joined with days out of the range cannot be told apart, so it is not covered.
+function computeCoverage(collected: readonly Range[], cut: readonly HistoryRecord[], range: Range) {
+  let covered = collected;
+  for (const { period } of cut) {
+    covered = covered.flatMap((span) => cutRange(span, periodRange(period)));
+  }
+  const [first] = covered;
+  const isWhole = covered.length === 1 && first?.from === range.from && first.to === range.to;
+  const status: Status = isWhole ? "known" : covered.length ? "partial" : "unknown";
+  return { covered, status };
+}
+
 export async function queryRange(
   data: Data,
   dataset: HistoryDataset,
   query: RangeQuery,
 ): Promise<Outcome<HistoryResult[]>> {
-  const range = checkedRange(query.range);
-  if (!range.ok) return range;
+  const checked = checkRange(query.range);
+  if (!checked.ok) return checked;
   const args = { dataset: dataset.id, query };
-  const asked = inBackend<HistoryResult[]>(data, "data_history_query", args, "results");
+  const asked = runInBackend<HistoryResult[]>(data, "data_history_query", args, "results");
   if (asked) return asked;
-  const account = query.account ?? "unassigned";
-  const segments = await segmentsIn(data, dataset, account, range.value);
-  if (!segments.ok) return segments;
-  const records = answering(
-    segments.value.flatMap((segment) => segment.records),
-    range.value,
+  const range = checked.value;
+  const ids = [...listMonths(range), ...listYears(range)];
+  const read = await readSegments(data, dataset, query.account ?? "unassigned", ids);
+  if (!read.ok) return read;
+  const segments = read.value.map(([, segment]) => segment);
+
+  const counted = dropFolded(segments.flatMap((segment) => segment.records));
+  const { within, cut } = splitByRange(counted, range);
+  const collected = joinRanges(
+    segments.flatMap(({ coverage }) =>
+      coverage.flatMap((span) => clipRange(span.range, range) ?? []),
+    ),
   );
-  const groups = grouped(records);
-  const coverage = coverageOf(segments.value, range.value);
-  return succeed(
-    pairsOf(query, records).map(({ metric, entity }) => {
-      const group = groups.get(groupKey(metric, entity)) ?? [];
-      const counted = dataset.observed.has(metric) ? observedOnce(group) : group;
-      const value = joinedValue(counted);
-      return {
-        metric,
-        ...(entity !== undefined && { entity }),
-        ...(value !== undefined && { value }),
-        ...coverage,
-      };
-    }),
-  );
+
+  const results = query.metrics.flatMap((metric) => {
+    const isMetric = (record: HistoryRecord) => record.metric === metric;
+    const coverage = computeCoverage(collected, cut.filter(isMetric), range);
+    const isObserved = dataset.observed.has(metric);
+    const joined = joinByEntity(within.filter(isMetric), query.entities, isObserved);
+    return joined.map((result) => ({ metric, ...result, ...coverage }));
+  });
+  return succeed(results);
 }

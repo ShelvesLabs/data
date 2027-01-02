@@ -1,5 +1,4 @@
-# Supply-chain guard: never resolve a version published less than 24 h ago. Our own scopes install as soon
-# as they are published.
+# Nothing published less than a day ago is installed, except our own packages.
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - "@shelveslabs/*"

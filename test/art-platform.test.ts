@@ -1,4 +1,3 @@
-// The art ports against the platform's own objects: their types and the system binding.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

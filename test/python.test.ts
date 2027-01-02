@@ -1,4 +1,3 @@
-// The file store and the backend client over the backend package itself, run by python3.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

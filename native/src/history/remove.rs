@@ -1,19 +1,14 @@
-//! Removal with tombstones, and the merge of segments from a file or another device.
-
 use serde_json::{Map, Value, json};
 
-use super::periods::{checked_range, clipped, overlaps, period_range, without};
-use super::segments::{accounts_of, list_of, merge_segments, or_empty};
+use super::periods::{check_range, clip_range, cut_range, overlaps, period_range};
+use super::records::record_range;
+use super::segments::{list_accounts, merge_segments, or_empty, read_list};
 use crate::Error;
 use crate::datasets::{Dataset, list_documents};
 use crate::session::{Session, Update, transact};
-use crate::values::{field, is_truthy, kept};
+use crate::values::{field, is_truthy, try_filter};
 
-fn everything() -> Value {
-    json!({ "from": "0000-01-01", "to": "9999-12-31" })
-}
-
-fn tombstone(record: &Value, span: &Value, at: &Value) -> Result<Value, Error> {
+fn build_tombstone(record: &Value, span: &Value, at: &Value) -> Result<Value, Error> {
     let mut stone = Map::new();
     stone.insert("origin".into(), field(record, "origin")?.clone());
     stone.insert("metric".into(), field(record, "metric")?.clone());
@@ -26,46 +21,31 @@ fn tombstone(record: &Value, span: &Value, at: &Value) -> Result<Value, Error> {
     Ok(Value::Object(stone))
 }
 
-fn record_range(record: &Value) -> Result<Value, Error> {
-    period_range(field(record, "period")?.as_str().ok_or(Error::Invalid)?)
-}
-
-fn coverage_without(segment: &Value, span: &Value) -> Result<Vec<Value>, Error> {
+fn cut_segment(segment: &Value, one: &str, span: &Value, at: &Value) -> Result<Value, Error> {
+    let part = clip_range(span, &period_range(one)?)?.unwrap_or_else(|| span.clone());
+    let records = read_list(segment, "records")?;
+    let hit = |record: &Value| overlaps(&record_range(record)?, span);
+    let gone = try_filter(records.clone(), hit)?;
+    let kept = try_filter(records, |record| Ok(!hit(record)?))?;
     let mut coverage = Vec::new();
-    for item in list_of(segment, "coverage")? {
-        for rest in without(field(&item, "range")?, span)? {
+    for item in read_list(segment, "coverage")? {
+        for rest in cut_range(field(&item, "range")?, span)? {
             coverage.push(json!({ "origin": field(&item, "origin")?, "range": rest }));
         }
     }
-    Ok(coverage)
-}
-
-/// A segment without what falls in a range, with a tombstone per removed series.
-pub(crate) fn cut_segment(
-    segment: &Value,
-    one: &str,
-    span: &Value,
-    at: &Value,
-) -> Result<Value, Error> {
-    let part = clipped(span, &period_range(one)?)?.unwrap_or_else(|| span.clone());
-    let records = list_of(segment, "records")?;
-    let hit = |record: &Value| overlaps(&record_range(record)?, span);
-    let gone = kept(records.clone(), hit)?;
-    let kept = kept(records, |record| Ok(!hit(record)?))?;
-    let coverage = coverage_without(segment, span)?;
     let cut = json!({ "records": kept, "coverage": coverage, "tombstones": [] });
     let mut stones = field(segment, "tombstones")?
         .as_array()
         .ok_or(Error::Invalid)?
         .clone();
     for record in &gone {
-        stones.push(tombstone(record, &part, at)?);
+        stones.push(build_tombstone(record, &part, at)?);
     }
     let incoming = json!({ "records": [], "coverage": [], "tombstones": stones });
     merge_segments(Some(&cut), &incoming, false)
 }
 
-fn targets(
+fn find_targets(
     session: &Session<'_>,
     dataset: &Dataset,
     span: &Value,
@@ -73,7 +53,7 @@ fn targets(
 ) -> Result<Vec<(Value, String)>, Error> {
     let accounts = match account.filter(|account| is_truthy(Some(account))) {
         Some(account) => vec![account.clone()],
-        None => accounts_of(session, dataset)?
+        None => list_accounts(session, dataset)?
             .into_iter()
             .map(Value::from)
             .collect(),
@@ -89,8 +69,6 @@ fn targets(
     Ok(found)
 }
 
-/// Removes the records, consolidations and coverage in scope, in one commit, and leaves a
-/// tombstone per removed series and range so a merge does not bring them back.
 pub(crate) fn remove_history(
     session: &Session<'_>,
     dataset: &Dataset,
@@ -99,10 +77,10 @@ pub(crate) fn remove_history(
     account: Option<&Value>,
 ) -> Result<usize, Error> {
     let span = match range {
-        Some(range) => checked_range(Some(range))?,
-        None => everything(),
+        Some(range) => check_range(Some(range))?,
+        None => json!({ "from": "0000-01-01", "to": "9999-12-31" }),
     };
-    let found = targets(session, dataset, &span, account)?;
+    let found = find_targets(session, dataset, &span, account)?;
     let count = found.len();
     let updates = found
         .into_iter()
@@ -121,8 +99,6 @@ pub(crate) fn remove_history(
     Ok(count)
 }
 
-/// Merges segments in one commit: new records added, the higher revision kept, and what a
-/// tombstone covers left out unless `revive` is set.
 pub(crate) fn merge_history(
     session: &Session<'_>,
     dataset: &Dataset,

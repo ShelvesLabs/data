@@ -1,4 +1,3 @@
-// The cache over the backend package's files, run by python3.
 import { spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, truncateSync } from "node:fs";
 import { tmpdir } from "node:os";

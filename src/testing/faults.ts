@@ -1,30 +1,17 @@
 import { fail, type Outcome } from "../errors";
 import type { Store } from "../store";
 
-/** The failures a test can give a store's writes. */
 export type FaultCode = "unavailable" | "no-space" | "no-access";
 
-/** A store wrapped so a test decides when its calls fail. */
 export interface StoreFaults {
-  /**
-   * The wrapped store, to hand to the code under test. It has no commit of its own, so the
-   * library's journal runs over it.
-   */
   readonly store: Store;
-  /**
-   * Lets `after` more writes and removes through, then fails every one with `code`: a full disk,
-   * a lost permission, or a cut at any step of a commit.
-   */
+  /** Lets `after` more changes through first. */
   failWrites(code?: FaultCode, after?: number): void;
-  /** Fails every call, reads included, as a store that went away. */
   goAway(): void;
-  /** Lets every call through again. */
   heal(): void;
-  /** How many writes and removes went through. */
   changes(): number;
 }
 
-/** {@link StoreFaults} over a store. */
 export function faultyStore(inner: Store): StoreFaults {
   let code: FaultCode = "unavailable";
   let budget = Number.POSITIVE_INFINITY;

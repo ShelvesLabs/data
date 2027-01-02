@@ -16,7 +16,6 @@ include = [
     "/Cargo.lock",
     "/README.md",
     "/LICENSE",
-    "/THIRD_PARTY_NOTICES.md",
 ]
 
 [lib]
@@ -32,7 +31,6 @@ base64 = "0.23"
 getrandom = "0.4"
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 
-# Opening without following a link and syncing a folder, through safe wrappers.
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.32", default-features = false, features = ["fs"] }
 

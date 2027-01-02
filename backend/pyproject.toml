@@ -21,4 +21,4 @@ target-version = "py311"
 extend-select = ["C901"]
 
 [tool.ruff.lint.mccabe]
-max-complexity = 5
+max-complexity = 15

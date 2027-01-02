@@ -1,14 +1,11 @@
-//! JSON values read the way the Python package reads them: what counts as true, how values
-//! compare, add and iterate, and how a value is written into a refusal's parameters.
-
 use std::cmp::Ordering;
 
-use serde_json::{Map, Number, Value};
+use serde_json::{Number, Value};
 
 use crate::Error;
-use crate::text::is_whole_text;
+use crate::text::is_integer;
 
-/// Python's `str` of a value, for the parameters of a refusal.
+// Python's `str`, which the parameters of a refusal follow.
 pub(crate) fn as_text(value: Option<&Value>) -> String {
     match value {
         None | Some(Value::Null) => "None".to_string(),
@@ -29,9 +26,8 @@ pub(crate) fn is_truthy(value: Option<&Value>) -> bool {
     }
 }
 
-/// A JSON number written as a whole number: Python reads it as an `int`.
 pub(crate) fn is_int(value: Option<&Value>) -> bool {
-    matches!(value, Some(Value::Number(number)) if is_whole_text(number))
+    matches!(value, Some(Value::Number(number)) if is_integer(number))
 }
 
 fn as_number(value: &Value) -> Option<f64> {
@@ -45,21 +41,21 @@ fn as_number(value: &Value) -> Option<f64> {
 fn as_whole(value: &Value) -> Option<i128> {
     match value {
         Value::Bool(flag) => Some(i128::from(*flag)),
-        Value::Number(number) if is_whole_text(number) => number.to_string().parse().ok(),
+        Value::Number(number) if is_integer(number) => number.to_string().parse().ok(),
         _ => None,
     }
 }
 
-/// Equality as Python's `==` gives it for values read from JSON.
-pub(crate) fn equal(a: &Value, b: &Value) -> bool {
+// As Python's `==`: `True` equals 1, and 1 equals 1.0.
+pub(crate) fn is_equal(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Array(x), Value::Array(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(a, b)| equal(a, b))
+            x.len() == y.len() && x.iter().zip(y).all(|(a, b)| is_equal(a, b))
         }
         (Value::Object(x), Value::Object(y)) => {
             x.len() == y.len()
                 && x.iter()
-                    .all(|(key, a)| y.get(key).is_some_and(|b| equal(a, b)))
+                    .all(|(key, a)| y.get(key).is_some_and(|b| is_equal(a, b)))
         }
         _ => match (as_number(a), as_number(b)) {
             (Some(x), Some(y)) => x == y,
@@ -68,7 +64,6 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// Python's ordering of two texts or two numbers; any other pair does not compare.
 pub(crate) fn compare(a: &Value, b: &Value) -> Result<Ordering, Error> {
     if let (Value::String(x), Value::String(y)) = (a, b) {
         return Ok(x.cmp(y));
@@ -82,47 +77,43 @@ pub(crate) fn compare(a: &Value, b: &Value) -> Result<Ordering, Error> {
         .ok_or(Error::Invalid)
 }
 
-pub(crate) fn greater(a: &Value, b: &Value) -> Result<bool, Error> {
+pub(crate) fn is_greater(a: &Value, b: &Value) -> Result<bool, Error> {
     Ok(compare(a, b)? == Ordering::Greater)
 }
 
-/// Python's `max(a, b)`: the first unless the second is greater.
-pub(crate) fn larger(a: &Value, b: &Value) -> Result<Value, Error> {
-    Ok(if greater(b, a)? { b } else { a }.clone())
+pub(crate) fn pick_larger(a: &Value, b: &Value) -> Result<Value, Error> {
+    Ok(if is_greater(b, a)? { b } else { a }.clone())
 }
 
-/// Python's `min(a, b)`: the first unless the second is smaller.
-pub(crate) fn smaller(a: &Value, b: &Value) -> Result<Value, Error> {
-    Ok(if greater(a, b)? { b } else { a }.clone())
+pub(crate) fn pick_smaller(a: &Value, b: &Value) -> Result<Value, Error> {
+    Ok(if is_greater(a, b)? { b } else { a }.clone())
 }
 
-fn number(text: String) -> Result<Value, Error> {
+fn parse_number(text: String) -> Result<Value, Error> {
     serde_json::from_str::<Number>(&text)
         .map(Value::Number)
         .map_err(|_| Error::Invalid)
 }
 
-/// Python's `a + b` of two numbers: exact for whole ones.
 pub(crate) fn add(a: &Value, b: &Value) -> Result<Value, Error> {
     if let (Some(x), Some(y)) = (as_whole(a), as_whole(b)) {
-        return number(x.checked_add(y).ok_or(Error::Invalid)?.to_string());
+        return parse_number(x.checked_add(y).ok_or(Error::Invalid)?.to_string());
     }
     let sum = as_number(a).zip(as_number(b)).map(|(x, y)| x + y);
     let sum = sum.and_then(Number::from_f64).ok_or(Error::Invalid)?;
     Ok(Value::Number(sum))
 }
 
-/// A whole number one more than `value`.
-pub(crate) fn plus_one(value: &Value) -> Result<Value, Error> {
+pub(crate) fn increment(value: &Value) -> Result<Value, Error> {
     add(value, &Value::from(1))
 }
 
-pub(crate) fn is_plain_number(value: Option<&Value>) -> bool {
+pub(crate) fn is_number(value: Option<&Value>) -> bool {
     matches!(value, Some(Value::Number(_)))
 }
 
-/// What iterating a value gives in Python: items, keys or characters.
-pub(crate) fn items(value: &Value) -> Result<Vec<Value>, Error> {
+// What Python iterates: items, keys or characters.
+pub(crate) fn list_items(value: &Value) -> Result<Vec<Value>, Error> {
     match value {
         Value::Array(items) => Ok(items.clone()),
         Value::Object(map) => Ok(map.keys().cloned().map(Value::String).collect()),
@@ -131,15 +122,13 @@ pub(crate) fn items(value: &Value) -> Result<Vec<Value>, Error> {
     }
 }
 
-/// `value or []`, then iterated.
-pub(crate) fn items_or_none(value: Option<&Value>) -> Result<Vec<Value>, Error> {
+pub(crate) fn list_items_or_empty(value: Option<&Value>) -> Result<Vec<Value>, Error> {
     match value {
-        Some(value) if is_truthy(Some(value)) => items(value),
+        Some(value) if is_truthy(Some(value)) => list_items(value),
         _ => Ok(Vec::new()),
     }
 }
 
-/// Python's `name in container` for a text name.
 pub(crate) fn contains(container: &Value, name: &str) -> Result<bool, Error> {
     match container {
         Value::Array(items) => Ok(items.iter().any(|item| item.as_str() == Some(name))),
@@ -149,16 +138,14 @@ pub(crate) fn contains(container: &Value, name: &str) -> Result<bool, Error> {
     }
 }
 
-/// `only is None or name in only`.
-pub(crate) fn is_named(only: Option<&Value>, name: &str) -> Result<bool, Error> {
+pub(crate) fn is_selected(only: Option<&Value>, name: &str) -> Result<bool, Error> {
     match only {
         None | Some(Value::Null) => Ok(true),
         Some(container) => contains(container, name),
     }
 }
 
-/// Values sorted by a key as Python sorts them; a pair of keys that does not compare fails.
-pub(crate) fn sorted_by(
+pub(crate) fn sort_by(
     values: Vec<Value>,
     key: impl Fn(&Value) -> Result<Value, Error>,
 ) -> Result<Vec<Value>, Error> {
@@ -179,12 +166,11 @@ pub(crate) fn sorted_by(
     Ok(keyed.into_iter().map(|(_, value)| value).collect())
 }
 
-pub(crate) fn sorted(values: Vec<Value>) -> Result<Vec<Value>, Error> {
-    sorted_by(values, |value| Ok(value.clone()))
+pub(crate) fn sort_values(values: Vec<Value>) -> Result<Vec<Value>, Error> {
+    sort_by(values, |value| Ok(value.clone()))
 }
 
-/// Items in a stable order of their keys.
-pub(crate) fn sorted_by_key<T>(
+pub(crate) fn sort_by_key<T>(
     values: Vec<T>,
     key: impl Fn(&T) -> Result<String, Error>,
 ) -> Result<Vec<T>, Error> {
@@ -196,7 +182,6 @@ pub(crate) fn sorted_by_key<T>(
     Ok(keyed.into_iter().map(|(_, value)| value).collect())
 }
 
-/// `record[name]`.
 pub(crate) fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, Error> {
     value
         .as_object()
@@ -204,7 +189,6 @@ pub(crate) fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, Error
         .ok_or(Error::Invalid)
 }
 
-/// `record.get(name)`: the record has to be a mapping.
 pub(crate) fn get<'a>(value: &'a Value, name: &str) -> Result<Option<&'a Value>, Error> {
     value
         .as_object()
@@ -212,27 +196,22 @@ pub(crate) fn get<'a>(value: &'a Value, name: &str) -> Result<Option<&'a Value>,
         .ok_or(Error::Invalid)
 }
 
-pub(crate) fn object(value: &Value) -> Result<&Map<String, Value>, Error> {
-    value.as_object().ok_or(Error::Invalid)
-}
-
-/// `{**value, name: item}`: a new key goes last, a key already there keeps its place.
-pub(crate) fn with(value: &Value, name: &str, item: Value) -> Result<Value, Error> {
-    let mut map = object(value)?.clone();
+pub(crate) fn set_field(value: &Value, name: &str, item: Value) -> Result<Value, Error> {
+    let mut map = value.as_object().ok_or(Error::Invalid)?.clone();
     map.insert(name.to_string(), item);
     Ok(Value::Object(map))
 }
 
-/// Python's `int(value)` of a number, a flag or a text.
+// Python's `int(value)`.
 pub(crate) fn to_int(value: Option<&Value>) -> Result<i64, Error> {
     match value {
         Some(Value::String(text)) => text.trim().parse().map_err(|_| Error::Invalid),
-        Some(other) => truncated(other),
+        Some(other) => truncate(other),
         None => Err(Error::Invalid),
     }
 }
 
-fn truncated(value: &Value) -> Result<i64, Error> {
+fn truncate(value: &Value) -> Result<i64, Error> {
     if let Some(whole) = as_whole(value) {
         return i64::try_from(whole).map_err(|_| Error::Invalid);
     }
@@ -247,24 +226,21 @@ fn truncated(value: &Value) -> Result<i64, Error> {
     }
 }
 
-/// The first `count` characters of a text, as Python cuts it.
-pub(crate) fn head(text: &str, count: usize) -> &str {
+pub(crate) fn take_chars(text: &str, count: usize) -> &str {
     text.char_indices()
         .nth(count)
         .map_or(text, |(at, _)| &text[..at])
 }
 
-/// The characters from `from` to `to`.
-pub(crate) fn between(text: &str, from: usize, to: usize) -> &str {
+pub(crate) fn slice_chars(text: &str, from: usize, to: usize) -> &str {
     let rest = text
         .char_indices()
         .nth(from)
         .map_or("", |(at, _)| &text[at..]);
-    head(rest, to - from)
+    take_chars(rest, to - from)
 }
 
-/// The items a fallible test keeps, in order.
-pub(crate) fn kept<T>(
+pub(crate) fn try_filter<T>(
     values: impl IntoIterator<Item = T>,
     mut test: impl FnMut(&T) -> Result<bool, Error>,
 ) -> Result<Vec<T>, Error> {
@@ -277,8 +253,7 @@ pub(crate) fn kept<T>(
     Ok(found)
 }
 
-/// Whether a fallible test holds for any item, trying them in order.
-pub(crate) fn any<T>(
+pub(crate) fn try_any<T>(
     values: impl IntoIterator<Item = T>,
     mut test: impl FnMut(T) -> Result<bool, Error>,
 ) -> Result<bool, Error> {
@@ -290,11 +265,10 @@ pub(crate) fn any<T>(
     Ok(false)
 }
 
-/// The items without repeats, the first of equal ones kept.
-pub(crate) fn distinct(values: impl IntoIterator<Item = Value>) -> Vec<Value> {
+pub(crate) fn drop_duplicates(values: impl IntoIterator<Item = Value>) -> Vec<Value> {
     let mut found: Vec<Value> = Vec::new();
     for value in values {
-        if !found.iter().any(|known| equal(known, &value)) {
+        if !found.iter().any(|known| is_equal(known, &value)) {
             found.push(value);
         }
     }

@@ -1,6 +1,3 @@
-//! The same calls made to the Python package, through the system's python3 or `$DATA_PYTHON`: the
-//! same files on disk, and each side reads what the other wrote.
-
 mod common;
 
 use std::cell::Cell;
@@ -26,8 +23,8 @@ from shelveslabs_data.envelope import read_backup
 from shelveslabs_data.files import Records, read_limited
 from shelveslabs_data.journal import recover
 from shelveslabs_data.session import Session
-from shelveslabs_data.snapshots import _packed, read_snapshot
-from shelveslabs_data.text import canonical
+from shelveslabs_data.snapshots import _pack_capture, read_snapshot
+from shelveslabs_data.text import canonical_json
 from shelveslabs_data import DataMethods
 from tests.catalog import CATALOG, counting_random
 
@@ -48,10 +45,10 @@ def answer_to(call):
     if call["op"] == "recover":
         return recover(records)
     if call["op"] == "pack":
-        return records.write("_snapshot:" + call["id"], _packed(call["capture"]))
+        return records.write("_snapshot:" + call["id"], _pack_capture(call["capture"]))
     if call["op"] == "snapshot":
-        return canonical(read_snapshot(Session(records, [], "app", "", 0, 0, bytes), call["id"]))
-    return canonical(read_backup(read_limited(Path(call["path"]), FILE), ["app"]))
+        return canonical_json(read_snapshot(Session(records, [], "app", "", 0, 0, bytes), call["id"]))
+    return canonical_json(read_backup(read_limited(Path(call["path"]), FILE), ["app"]))
 
 for line in sys.stdin:
     try:
@@ -239,10 +236,8 @@ fn python_reads_the_backup_files_written_here() {
     }
 }
 
-/// A method's name and its arguments.
 type Call = (&'static str, Value);
 
-/// What a sequence of method calls keeps between calls: the time, and what later calls build on.
 struct Sequence {
     draws: Draws,
     now: i64,
@@ -555,7 +550,6 @@ impl Sequence {
         )
     }
 
-    /// A call with an argument the renderer never sends.
     fn odd(&mut self) -> Call {
         let january = json!({ "from": "2026-01-01", "to": "2026-02-01" });
         let bad_end = json!({ "from": "2026-01-01", "to": "2026-1" });
@@ -670,7 +664,6 @@ impl Sequence {
     }
 }
 
-/// A record file as the tests compare it: a snapshot by the capture it holds.
 fn file_held(data: &[u8]) -> Value {
     let text = String::from_utf8_lossy(data);
     let mut parts = text.splitn(3, '\n');

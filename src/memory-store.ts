@@ -1,7 +1,6 @@
 import { createStore, type Store } from "./store";
 import { byteLength } from "./text";
 
-/** A store that lives as long as the process: for tests, previews and places with no storage. */
 export function memoryStore(): Store {
   const texts = new Map<string, string>();
   return createStore("memory", {

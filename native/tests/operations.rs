@@ -1,6 +1,3 @@
-//! The operation fixtures the TypeScript and Python tests check too: the same calls give the same
-//! answers and leave the same values.
-
 mod common;
 
 use std::fs;

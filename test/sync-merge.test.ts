@@ -98,7 +98,6 @@ it("takes an id that names a member of every object", () => {
 });
 
 describe("a clock that is no finite number", () => {
-  // `updatedAt`, a tombstone or a field's clock, as another device's copy may hold it.
   const BROKEN = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, "9", null];
   const as = (clock: unknown) => clock as number;
 

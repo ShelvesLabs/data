@@ -1,4 +1,3 @@
-// The datasets the operation fixtures run with. The backend package's tests declare the same ones.
 import type { Dataset, Random } from "../src/index";
 import { historyDataset } from "../src/history/index";
 
@@ -60,7 +59,6 @@ export const CATALOG: readonly Dataset[] = [
   historyDataset({ id: "usage", observed: ["battery"] }) as Dataset,
 ] as Dataset[];
 
-/** Bytes that count up from 1 on each call, so every snapshot id differs and repeats run alike. */
 export function countingRandom(): Random {
   let next = 0;
   return (size) => {

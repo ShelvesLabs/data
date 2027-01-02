@@ -1,13 +1,10 @@
-// ZIP files built by hand, to give the reader what a writer of ours never would.
 import { deflateRawSync } from "node:zlib";
 
 export interface Member {
   readonly path: string;
   readonly data: Uint8Array | string;
   readonly deflate?: boolean;
-  /** Bytes to store as the compressed stream instead of compressing `data`. */
   readonly packed?: Uint8Array;
-  /** The size the headers claim, when it is not the real one. */
   readonly claimed?: number;
   readonly unixMode?: number;
   readonly flags?: number;

@@ -8,7 +8,6 @@ const taken = (outcome: SnapshotTaken) => {
   return outcome.taken;
 };
 
-// A store that answers every snapshot it holds with other contents.
 function misreading(inner: Store): Store {
   return {
     ...inner,
@@ -42,7 +41,6 @@ describe("a snapshot", () => {
     expect(infos[7]).toMatchObject({ createdAt: DAY, watermark: 8, counts: { themes: 1 } });
     expect(infos[7]?.id).toMatch(/^[0-9a-f]{16}$/);
     expect(infos[7]?.size).toBeGreaterThan(0);
-    // Every kind but manual counts among the five automatic ones kept.
     const list = unwrap(await data.snapshots.list());
     expect(list.map((info) => info.kind)).toEqual([...kinds.slice(3).reverse(), "manual"]);
     clock.advance(60 * 60 * 1000);

@@ -1,5 +1,3 @@
-//! The fixtures the TypeScript and Python tests read too: every side gives the same outcome.
-
 use std::fs;
 use std::path::PathBuf;
 

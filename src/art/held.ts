@@ -2,11 +2,9 @@ import type { ArtLimits } from "./limits";
 import type { ArtBlob, ArtPorts } from "./ports";
 
 export interface Held<B extends ArtBlob> {
-  // Reading an image marks it as just shown.
   get(address: string): string | undefined;
   has(address: string): boolean;
   hold(address: string, blob: B): string;
-  // `now` revokes at once, for a store that stops.
   release(now: boolean): void;
   readonly count: number;
   readonly bytes: number;
@@ -17,7 +15,10 @@ interface Entry {
   readonly bytes: number;
 }
 
-export function heldImages<B extends ArtBlob>(ports: ArtPorts<B>, limits: ArtLimits): Held<B> {
+export function createHeldImages<B extends ArtBlob>(
+  ports: ArtPorts<B>,
+  limits: ArtLimits,
+): Held<B> {
   const entries = new Map<string, Entry>();
   let bytes = 0;
 
@@ -31,10 +32,10 @@ export function heldImages<B extends ArtBlob>(ports: ArtPorts<B>, limits: ArtLim
     bytes -= entry.bytes;
     revoke(entry.url, false);
   };
-  const over = () => entries.size > limits.held || bytes > limits.heldBytes;
+  const isOver = () => entries.size > limits.held || bytes > limits.heldBytes;
   const trim = () => {
     for (const [address, entry] of entries) {
-      if (!over()) return;
+      if (!isOver()) return;
       remove(address, entry);
     }
   };

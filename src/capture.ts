@@ -1,139 +1,117 @@
 import { sha256 } from "./checksum";
 import type { Context } from "./context";
 import { capturedDatasets, type Dataset } from "./datasets";
-import { isRecord, type Place, type StoredRecord } from "./documents";
+import {
+  buildKey,
+  type Document,
+  decode,
+  filterKeys,
+  isRecord,
+  type Place,
+  parsePlace,
+  type StoredRecord,
+} from "./documents";
 import type { Capture, CaptureScope, ManifestEntry } from "./envelope";
 import { fail, type Outcome, succeed } from "./errors";
-import { datasetOf } from "./keys";
-import { byteLength, canonical } from "./text";
+import { byteLength, canonicalJson, parseJson } from "./text";
 
-/** What a capture takes beyond the essential datasets of the active account. */
 export interface CaptureOptions {
-  /** The account to take; the active one when left out. */
   readonly account?: string;
-  /** Every account instead of one. */
   readonly all?: boolean;
-  /** Mark the capture partial instead of failing when an essential dataset does not read. */
   readonly partial?: boolean;
-  /** Secret datasets to take, by id. */
   readonly secrets?: readonly string[];
 }
 
-/** One stored document in a backup entry: its record and where it sits. */
 export type Row = StoredRecord & Place;
 
-/** Where a store key sits in its dataset. */
-export function placeOf(dataset: Dataset, key: string): Place {
-  const [, first, second] = key.split(":");
-  if (dataset.scope !== "account") return first === undefined ? {} : { id: first };
-  return {
-    ...(first !== undefined && { account: first }),
-    ...(second !== undefined && { id: second }),
-  };
-}
-
-/** The keys of a dataset's documents among a store's keys, in scope. */
-export function keysOf(
-  keys: readonly string[],
-  dataset: Dataset,
-  scope: CaptureScope = "all",
-): string[] {
-  const own = keys.filter((key) => !key.startsWith("_") && datasetOf(key) === dataset.id);
-  if (scope === "all" || dataset.scope !== "account") return own;
-  return own.filter((key) => placeOf(dataset, key).account === scope.account);
-}
-
-async function rowsOf(
+async function readRows(
   ctx: Context,
   dataset: Dataset,
   keys: readonly string[],
-): Promise<Outcome<Row[]>> {
+): Promise<Row[] | undefined> {
   const rows: Row[] = [];
   for (const key of keys) {
     const read = await ctx.store.read(key);
-    if (!read.ok || !isRecord(read.value)) return fail("incomplete", { dataset: dataset.id });
-    rows.push({ ...read.value, ...placeOf(dataset, key) });
+    if (!read.ok || !isRecord(read.value)) return undefined;
+    rows.push({ ...read.value, ...parsePlace(dataset, key) });
   }
-  return succeed(rows);
+  return rows;
 }
 
-// A history entry's rows are its segments, named by month or year: the first and last are its period.
-function periodOf(dataset: Dataset, rows: readonly Row[]) {
+function buildEntry(dataset: Dataset, rows: readonly Row[], text: string): ManifestEntry {
   const ids = rows.flatMap((row) => row.id ?? []).sort();
   const [from, to] = [ids[0], ids.at(-1)];
-  return dataset.section === "history" && from && to ? { period: { from, to } } : {};
-}
-
-function entryOf(dataset: Dataset, rows: readonly Row[]): [ManifestEntry, string] {
-  const text = canonical(rows);
-  const path = `${dataset.section ?? "documents"}/${dataset.id}.json`;
-  const size = byteLength(text);
-  return [
-    {
-      id: dataset.id,
-      version: dataset.version,
-      path,
-      size,
-      sha256: sha256(text),
-      records: rows.length,
-      ...periodOf(dataset, rows),
-    },
-    text,
-  ];
-}
-
-function scopeOf(ctx: Context, options: CaptureOptions): CaptureScope {
-  return options.all ? "all" : { account: options.account ?? ctx.account() };
-}
-
-function assembled(
-  ctx: Context,
-  scope: CaptureScope,
-  parts: [ManifestEntry, string][],
-  missing: string[],
-): Capture {
-  const manifest = {
-    format: "shelveslabs-backup",
-    formatVersion: 1,
-    product: ctx.product,
-    createdAt: new Date(ctx.clock.now()).toISOString(),
-    scope,
-    complete: missing.length ? missing : true,
-    watermark: ctx.watermark(),
-    datasets: parts.map(([entry]) => entry),
-  } as const;
   return {
-    manifest,
-    entries: Object.fromEntries(parts.map(([entry, text]) => [entry.path, text])),
+    id: dataset.id,
+    version: dataset.version,
+    path: `${dataset.section ?? "documents"}/${dataset.id}.json`,
+    size: byteLength(text),
+    sha256: sha256(text),
+    records: rows.length,
+    ...(dataset.section === "history" && from && to && { period: { from, to } }),
   };
 }
 
-async function readAll(
-  ctx: Context,
-  keys: readonly string[],
-  options: CaptureOptions,
-  scope: CaptureScope,
-) {
-  const parts: [ManifestEntry, string][] = [];
-  const missing: string[] = [];
-  for (const dataset of capturedDatasets(ctx.registry.list(), options)) {
-    const rows = await rowsOf(ctx, dataset, keysOf(keys, dataset, scope));
-    if (rows.ok) parts.push(entryOf(dataset, rows.value));
-    else missing.push(dataset.id);
-  }
-  return { parts, missing };
-}
-
-/** Reads the datasets a full capture takes, under one watermark: the caller runs it in the queue. */
 export async function capture(
   ctx: Context,
   options: CaptureOptions = {},
 ): Promise<Outcome<Capture>> {
   const keys = await ctx.store.list();
   if (!keys.ok) return keys;
-  const scope = scopeOf(ctx, options);
-  const { parts, missing } = await readAll(ctx, keys.value, options, scope);
+  const scope: CaptureScope = options.all ? "all" : { account: options.account ?? ctx.account() };
+  const datasets: ManifestEntry[] = [];
+  const entries: Record<string, string> = {};
+  const missing: string[] = [];
+  for (const dataset of capturedDatasets(ctx.registry.list(), options)) {
+    const rows = await readRows(ctx, dataset, filterKeys(keys.value, dataset, scope));
+    if (!rows) {
+      missing.push(dataset.id);
+      continue;
+    }
+    const text = canonicalJson(rows);
+    const entry = buildEntry(dataset, rows, text);
+    datasets.push(entry);
+    entries[entry.path] = text;
+  }
   if (missing.length && !options.partial)
     return fail("incomplete", { datasets: missing.join(",") });
-  return succeed(assembled(ctx, scope, parts, missing));
+  return succeed({
+    manifest: {
+      format: "shelveslabs-backup",
+      formatVersion: 1,
+      product: ctx.product,
+      createdAt: new Date(ctx.clock.now()).toISOString(),
+      scope,
+      complete: missing.length ? missing : true,
+      watermark: ctx.watermark(),
+      datasets,
+    },
+    entries,
+  });
+}
+
+export type CapturedDocument<T> = Document<T> & Place;
+
+export interface CapturedDocuments<T> {
+  readonly documents: readonly CapturedDocument<T>[];
+  readonly unreadable: number;
+}
+
+function decodeRow<T>(dataset: Dataset<T>, row: unknown): CapturedDocument<T> | undefined {
+  const { account, id } = (row ?? {}) as Place;
+  const place = { ...(account !== undefined && { account }), ...(id !== undefined && { id }) };
+  const document = decode(dataset, row);
+  return buildKey(dataset, place).ok && document.ok ? { ...place, ...document.value } : undefined;
+}
+
+export function readCapturedDocuments<T>(
+  capture: Capture,
+  dataset: Dataset<T>,
+): Outcome<CapturedDocuments<T>> {
+  const entry = capture.manifest.datasets.find((item) => item.id === dataset.id);
+  if (!entry) return succeed({ documents: [], unreadable: 0 });
+  const rows = parseJson(capture.entries[entry.path]);
+  if (!Array.isArray(rows)) return fail("bad-entry", { path: entry.path });
+  const documents = rows.map((row) => decodeRow(dataset, row)).filter((item) => item !== undefined);
+  return succeed({ documents, unreadable: rows.length - documents.length });
 }

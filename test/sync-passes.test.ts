@@ -34,7 +34,6 @@ function opened(options: Partial<SyncPassesOptions> = {}) {
   return { passes, timers, began, errors };
 }
 
-/** Passes that stay open until the test ends them, oldest first. */
 function heldPasses(options: Partial<SyncPassesOptions> = {}) {
   const stills: Still[] = [];
   const ends: (() => void)[] = [];
@@ -47,7 +46,6 @@ function heldPasses(options: Partial<SyncPassesOptions> = {}) {
 
 const begun = () => new Promise((resolve) => setImmediate(resolve));
 
-/** How many passes ran at once at most, for passes whose own code requests more of them. */
 function counted(options: (request: () => void) => Partial<SyncPassesOptions>) {
   const seen = { now: 0, most: 0, passes: 0 };
   let left = 3;
@@ -298,7 +296,6 @@ function mergeShared(a: Shared, b: Shared): Shared {
 
 const sameText = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** One device of a consumer: its own state, merged with the copy in every pass. */
 function device(transport: CopyTransport, start: Partial<Shared>, same = sameText) {
   let own: Shared = { ...NONE, ...start };
   const told: string[] = [];

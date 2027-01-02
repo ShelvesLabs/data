@@ -1,4 +1,3 @@
-// What the package's text and imports keep out, checked over the tree as it is.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -29,8 +28,7 @@ const tracked = files(root).filter((path) => !path.endsWith("pnpm-lock.yaml"));
 const sources = tracked.filter((path) => path.startsWith(join(root, "src")));
 const text = (path: string) => readFileSync(path, "utf8");
 
-// The names of products, places, loaders and plugin systems, kept as SHA-256 digests so that this
-// file does not spell them either. Words are compared whole, with camelCase split.
+// SHA-256 digests, so that this file does not spell the names either.
 const NAMES = new Set([
   "d830325906c3d540ae219e6aba0f243d52cd708feea68355a3f63f76aff8da33",
   "f1f24458e1a87d437ce86f66f1aa1f36f01ff5538cc53b06db1cbc1753edf9a3",
@@ -96,22 +94,18 @@ describe("the package's text", () => {
   ])("lets %s reach only %j", (entry, allowed) => {
     const own = sources.filter((path) => path.includes(`/${entry}/`));
     const reached = new Set(allowed);
-    // The usage example in the entry's documentation imports the package by name.
-    const code = (path: string) => text(path).replace(/^\s*\*.*$/gm, "");
     const outside = own.flatMap((path) =>
-      [...code(path).matchAll(/from "([^"]+)"/g)]
-        .map((match) => match[1] ?? "")
-        .filter((from) => !from.startsWith("./") && !reached.has(from)),
+      imports(path).filter((from) => !from.startsWith("./") && !reached.has(from)),
     );
     expect(own.length).toBeGreaterThan(0);
     expect(outside).toEqual([]);
   });
 
   it.each(["history", "backend"])(
-    "lets %s reach the main entry, its system and its backend calls",
+    "lets %s reach the main entry, its errors, its system and its backend calls",
     (entry) => {
       const own = sources.filter((path) => path.includes(`/${entry}/`));
-      const reached = new Set(["../index", "../remote", "../system"]);
+      const reached = new Set(["../index", "../errors", "../remote", "../system"]);
       const outside = own.flatMap((path) =>
         imports(path).filter((from) => !from.startsWith("./") && !reached.has(from)),
       );
@@ -122,7 +116,6 @@ describe("the package's text", () => {
 });
 
 describe("the import rule", () => {
-  // Tried on files the tree never holds, in a folder of its own with a copy of the configuration.
   const folder = mkdtempSync(join(tmpdir(), "data-imports-"));
   const config = JSON.parse(text(join(root, "biome.json")));
   writeFileSync(join(folder, "biome.json"), JSON.stringify({ ...config, vcs: { enabled: false } }));

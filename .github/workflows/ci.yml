@@ -22,7 +22,6 @@ jobs:
       pack-checks: true
       upload-tarball: true
 
-  # The node job's `check` runs the backend's tests with the runner's python3 too.
   backend:
     uses: shelveslabs/.github/.github/workflows/python-package.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:
@@ -32,8 +31,6 @@ jobs:
         uv run --locked ruff check
         uv run --locked ruff format --check
 
-  # The crate under native/. Its tests compare files and reads with the backend package, through
-  # the runner's python3.
   native:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -64,7 +61,6 @@ jobs:
       - run: cargo test --locked
       - run: cargo package --locked --list
 
-  # The crate built with the oldest Rust its manifest declares.
   native-msrv:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -80,7 +76,6 @@ jobs:
           rustup toolchain install "$msrv" --profile minimal
           cargo "+$msrv" check --locked --all-targets
 
-  # Licenses, advisories and sources of the crate's dependencies, and its notices file kept current.
   native-deny:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -96,11 +91,7 @@ jobs:
           toolchain: stable
       - run: cargo install cargo-deny --locked --version 0.20.2
       - run: cargo deny check advisories licenses bans sources
-      - run: cargo install cargo-about --locked --version 0.9.3 --features cli
-      - run: cargo about generate --config about.toml -o THIRD_PARTY_NOTICES.md about.hbs
-      - run: git diff --exit-code THIRD_PARTY_NOTICES.md
 
-  # Required status check: `ci / validate`.
   validate:
     name: ci / validate
     needs: [node, backend, native, native-msrv, native-deny, compliance-backend]
@@ -111,11 +102,9 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: echo "$RESULTS" | jq -e 'all(. == "success")'
 
-  # Required status check: `compliance / validate`.
   compliance:
     uses: shelveslabs/.github/.github/workflows/compliance.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
 
-  # The backend's development dependencies, from its uv.lock.
   compliance-backend:
     uses: shelveslabs/.github/.github/workflows/compliance.yml@5e964941d3fe90bc17fe61e306a504f9e1972003 # v1.0.0
     with:

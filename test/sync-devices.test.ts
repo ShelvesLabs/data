@@ -1,5 +1,3 @@
-// Three devices and two accounts, each account with one text in the place. A device may change
-// account whenever it waits for the place, and its passes request more passes.
 import { expect, it } from "vitest";
 import {
   type CopyTransport,
@@ -25,13 +23,10 @@ interface Shared {
 interface World {
   readonly texts: Map<Account, string>;
   readonly errors: unknown[];
-  /** One in so many, while the devices still change. */
   readonly chance: (of: number) => boolean;
   readonly below: (limit: number) => number;
   writes: number;
-  /** Texts written to the account of another owner. */
   astray: number;
-  /** The most passes one device had at once. */
   most: number;
 }
 
@@ -93,7 +88,6 @@ function device(world: World, name: string) {
     if (fitted.ok && still()) await copy.write(fitted.value);
   }
 
-  /** Merges the copy into the device's own; says whether both hold the same text then. */
   async function received(still: () => boolean) {
     const theirs = await copy.read();
     if (!theirs.ok || !still()) return false;

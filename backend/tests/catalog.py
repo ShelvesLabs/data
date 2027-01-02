@@ -1,5 +1,3 @@
-"""The datasets the operation fixtures run with; the TypeScript tests declare the same ones."""
-
 from collections.abc import Callable
 
 from shelveslabs_data import Dataset, history_dataset
@@ -27,7 +25,6 @@ CATALOG = [
 
 
 def counting_random() -> Callable[[int], bytes]:
-    """Bytes that count up from 1 on each call, so every snapshot id differs and repeats run alike."""
     calls = 0
 
     def random(size: int) -> bytes:
